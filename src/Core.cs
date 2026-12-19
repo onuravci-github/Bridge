@@ -255,7 +255,7 @@ namespace Bridge
 
     public static class Sys
     {
-        public const string Version = "0.0.4";
+        public const string Version = "0.0.5";
         public const string AppId = "Creaps.Bridge";   // single-instance mutex, Run value name, installer AppId
         public const int SetupLevelNeeded = 4;  // bump when the elevated setup gains a step existing installs need
         // Wire identifiers shared with Kopru 3.5 (the app Bridge replaces). They stay Turkish-derived on purpose and must
@@ -801,6 +801,12 @@ namespace Bridge
             int height = width * streamH / Math.Max(1, streamW) + captionH + frameH * 2;
             if (height > screen.Height * 9 / 10) { height = screen.Height * 9 / 10; width = (height - captionH) * streamW / Math.Max(1, streamH); }
             return new Rectangle(screen.Left + (screen.Width - width) / 2, screen.Top + (screen.Height - height) / 2, width, height);
+        }
+
+        /// <summary>True when a window reaches the edges of its screen's work area (no room left, or its title bar off screen): it would look like fullscreen.</summary>
+        public static bool TooBigForScreen(Rectangle r, Rectangle workArea)
+        {
+            return r.Width >= workArea.Width || r.Height >= workArea.Height || r.Top < workArea.Top;
         }
 
         public static string RectText(Rectangle r) { return r.X + "," + r.Y + "," + r.Width + "," + r.Height; }

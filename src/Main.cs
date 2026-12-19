@@ -925,12 +925,7 @@ namespace Bridge
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hWnd);
         [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hWnd);
 
-        /// <summary>True when a window rectangle reaches the edges of its screen's work area (title bar off screen or no room left).</summary>
-        static bool TooBigForScreen(IntPtr w, Rectangle r)
-        {
-            var wa = Screen.FromHandle(w).WorkingArea;
-            return r.Width >= wa.Width || r.Height >= wa.Height || r.Top < wa.Top;
-        }
+        static bool TooBigForScreen(IntPtr w, Rectangle r) { return Sys.TooBigForScreen(r, Screen.FromHandle(w).WorkingArea); }
 
         System.Windows.Forms.Timer keepFit;
 
@@ -1089,10 +1084,25 @@ namespace Bridge
             listener.Start();
         }
 
-        public const string ShowEvent = Sys.AppId + ".Show", QuitEvent = Sys.AppId + ".Quit";
+        /// <summary>
+        /// The "show" and "quit" signals belong to one installed copy: their names include the exe's folder. So
+        /// "Bridge.exe --quit" (what the installer runs from the install folder before an update) reaches only the Bridge
+        /// started from that same folder, never another copy on the PC (a test build, a sandbox install, a dev build).
+        /// </summary>
+        public static string SignalScope(string exeFolder)
+        {
+            var key = (exeFolder ?? "").TrimEnd('\\', '/').ToLowerInvariant();
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(key))).Replace("-", "").Substring(0, 16);
+        }
+
+        static string Scope { get { return SignalScope(Path.GetDirectoryName(Application.ExecutablePath)); } }
+        public static string ShowEvent { get { return Sys.AppId + ".Show." + Scope; } }
+        public static string QuitEvent { get { return Sys.AppId + ".Quit." + Scope; } }
 
         [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
-        const string ShowEventName = ShowEvent, QuitEventName = QuitEvent;
+        static string ShowEventName { get { return ShowEvent; } }
+        static string QuitEventName { get { return QuitEvent; } }
 
         [STAThread]
         static int Main(string[] args)
