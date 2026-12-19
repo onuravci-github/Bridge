@@ -908,10 +908,11 @@ namespace Bridge
         /// <summary>Keeps the stream window's size and place once the user has stopped moving it (two equal readings).</summary>
         void RememberWindow(IntPtr w)
         {
-            if (w == IntPtr.Zero || !windowMode.Windowed || !fitted || IsIconic(w)) return;
+            if (w == IntPtr.Zero || !windowMode.Windowed || !fitted || IsIconic(w) || IsZoomed(w)) return;
             RECT r;
             if (!GetWindowRect(w, out r)) return;
             var now = new Rectangle(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
+            if (TooBigForScreen(w, now)) return;   // a window that covers the screen looks like fullscreen: never remember it
             if (now == lastRect && now != savedRect && now.Width >= 320)
             {
                 savedRect = now;
@@ -922,6 +923,47 @@ namespace Bridge
         }
         bool fitted;
         [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hWnd);
+        [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr hWnd);
+
+        /// <summary>True when a window rectangle reaches the edges of its screen's work area (title bar off screen or no room left).</summary>
+        static bool TooBigForScreen(IntPtr w, Rectangle r)
+        {
+            var wa = Screen.FromHandle(w).WorkingArea;
+            return r.Width >= wa.Width || r.Height >= wa.Height || r.Top < wa.Top;
+        }
+
+        System.Windows.Forms.Timer keepFit;
+
+        /// <summary>
+        /// Moonlight resizes its window to the stream resolution when the picture starts (seconds after Bridge's first fit);
+        /// on a screen of the same size that window covers the screen and looks like borderless fullscreen. For the first
+        /// 30 seconds of a windowed stream, put the window back whenever it grows to the screen's size (not when the user
+        /// maximized it on purpose).
+        /// </summary>
+        void KeepWindowFitted()
+        {
+            if (keepFit != null) { keepFit.Stop(); keepFit.Dispose(); }
+            var started = DateTime.UtcNow;
+            keepFit = new System.Windows.Forms.Timer { Interval = 150 };
+            keepFit.Tick += delegate
+            {
+                if (!Streaming || windowMode == null || !windowMode.Windowed || (DateTime.UtcNow - started).TotalSeconds > 30) { keepFit.Stop(); return; }
+                var w = MoonlightWindow();
+                if (w == IntPtr.Zero || IsIconic(w) || IsZoomed(w)) return;
+                RECT r;
+                if (!GetWindowRect(w, out r)) return;
+                var now = new Rectangle(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
+                if (!TooBigForScreen(w, now)) return;
+                int nw, nh, nhz;
+                Sys.NativeMode(out nw, out nh, out nhz);
+                var scr = Screen.FromHandle(w);
+                var place = Sys.WindowPlace(cfg.WindowRect, Screen.AllScreens.Select(x => x.WorkingArea).ToArray(), scr.WorkingArea, nw, nh,
+                    SystemInformation.CaptionHeight, SystemInformation.FrameBorderSize.Height);
+                SetWindowPos(w, IntPtr.Zero, place.X, place.Y, place.Width, place.Height, 0x0004 /*NOZORDER*/);
+                Log.Write("window grew to the screen (" + Sys.RectText(now) + "); put back to " + Sys.RectText(place));
+            };
+            keepFit.Start();
+        }
 
         void FitWindowSoon(int attempt)
         {
@@ -943,6 +985,7 @@ namespace Bridge
                     SystemInformation.CaptionHeight, SystemInformation.FrameBorderSize.Height);
                 SetWindowPos(w, IntPtr.Zero, place.X, place.Y, place.Width, place.Height, 0x0004 /*NOZORDER*/);
                 fitted = true;
+                KeepWindowFitted();
                 Log.Write("fit window " + Sys.RectText(place) + (cfg.WindowRect != null ? " (remembered " + cfg.WindowRect + ")" : ""));
             };
             t.Start();

@@ -255,7 +255,7 @@ namespace Bridge
 
     public static class Sys
     {
-        public const string Version = "0.0.3";
+        public const string Version = "0.0.4";
         public const string AppId = "Creaps.Bridge";   // single-instance mutex, Run value name, installer AppId
         public const int SetupLevelNeeded = 4;  // bump when the elevated setup gains a step existing installs need
         // Wire identifiers shared with Kopru 3.5 (the app Bridge replaces). They stay Turkish-derived on purpose and must
@@ -793,7 +793,8 @@ namespace Bridge
                 foreach (var wa in workAreas)
                 {
                     var i = Rectangle.Intersect(wa, r);
-                    if (i.Width * (long)i.Height * 2 >= w * (long)h) return r;   // at least half of it is visible
+                    // at least half of it visible, and smaller than the screen with its title bar on screen (else it would look like fullscreen)
+                    if (i.Width * (long)i.Height * 2 >= w * (long)h && w < wa.Width && h < wa.Height && y >= wa.Top) return r;
                 }
             }
             int width = screen.Width * 3 / 4;
