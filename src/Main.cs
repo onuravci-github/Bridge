@@ -597,10 +597,11 @@ namespace Bridge
                 bool wasVisible = Visible || reconnecting;
                 reconnecting = false;
                 bool sameClipPeer = current == c && clipIp != null;
-                current = c; currentMode = displayMode ?? cfg.DisplayMode; streamProc = p;
+                current = c; currentMode = Sys.LaunchMode(displayMode, cfg); streamProc = p;
+                fitted = false;
                 WatchWindowMode(currentMode == "windowed");
                 if (!sameClipPeer) ResolveClip(c);
-                if ((displayMode ?? cfg.DisplayMode) == "windowed") FitWindowSoon(0);
+                if (currentMode == "windowed") FitWindowSoon(0);
                 if (cfg.KeepInTray) Hide(); else WindowState = FormWindowState.Minimized;
                 if (p != null)
                 {
@@ -779,9 +780,12 @@ namespace Bridge
                 modeWatch.Tick += delegate
                 {
                     if (!Streaming) { modeWatch.Stop(); return; }
-                    if (!windowMode.Feed(WindowModeTracker.IsWindowed(MoonlightWindow()))) return;
+                    var mw = MoonlightWindow();
+                    if (!windowMode.Feed(WindowModeTracker.IsWindowed(mw))) { RememberWindow(mw); return; }
                     currentMode = windowMode.Windowed ? "windowed" : "fullscreen";
                     Log.Write("stream window is now " + currentMode);
+                    // the next stream starts the same way (whoever switched: Ctrl+Alt+Shift+X, the panel, a changed shortcut)
+                    if (cfg.DisplayMode != currentMode) { cfg.DisplayMode = currentMode; cfg.Save(); }
                     WatchForStall();
                     if (windowMode.Windowed) FitWindowSoon(0);
                 };
@@ -899,6 +903,26 @@ namespace Bridge
             t.Start();
         }
 
+        Rectangle lastRect, savedRect;
+
+        /// <summary>Keeps the stream window's size and place once the user has stopped moving it (two equal readings).</summary>
+        void RememberWindow(IntPtr w)
+        {
+            if (w == IntPtr.Zero || !windowMode.Windowed || !fitted || IsIconic(w)) return;
+            RECT r;
+            if (!GetWindowRect(w, out r)) return;
+            var now = new Rectangle(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
+            if (now == lastRect && now != savedRect && now.Width >= 320)
+            {
+                savedRect = now;
+                cfg.WindowRect = Sys.RectText(now);
+                cfg.Save();
+            }
+            lastRect = now;
+        }
+        bool fitted;
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hWnd);
+
         void FitWindowSoon(int attempt)
         {
             var t = new System.Windows.Forms.Timer { Interval = 400 };
@@ -913,14 +937,13 @@ namespace Bridge
                 // borderless fullscreen has no title bar; a real window has one even when it covers the screen
                 bool stillFull = (GetWindowLong(w, -16 /*GWL_STYLE*/) & 0x00C00000 /*WS_CAPTION*/) != 0x00C00000;
                 if (stillFull) { if (attempt < 20) FitWindowSoon(attempt + 1); return; }
-                var wa = scr.WorkingArea;
                 int nw, nh, nhz;
                 Sys.NativeMode(out nw, out nh, out nhz);
-                int width = wa.Width * 3 / 4;
-                int height = width * nh / Math.Max(1, nw) + SystemInformation.CaptionHeight + SystemInformation.FrameBorderSize.Height * 2;
-                if (height > wa.Height * 9 / 10) { height = wa.Height * 9 / 10; width = (height - SystemInformation.CaptionHeight) * nw / Math.Max(1, nh); }
-                SetWindowPos(w, IntPtr.Zero, wa.Left + (wa.Width - width) / 2, wa.Top + (wa.Height - height) / 2, width, height, 0x0004 /*NOZORDER*/);
-                Log.Write("fit window " + width + "x" + height);
+                var place = Sys.WindowPlace(cfg.WindowRect, Screen.AllScreens.Select(x => x.WorkingArea).ToArray(), scr.WorkingArea, nw, nh,
+                    SystemInformation.CaptionHeight, SystemInformation.FrameBorderSize.Height);
+                SetWindowPos(w, IntPtr.Zero, place.X, place.Y, place.Width, place.Height, 0x0004 /*NOZORDER*/);
+                fitted = true;
+                Log.Write("fit window " + Sys.RectText(place) + (cfg.WindowRect != null ? " (remembered " + cfg.WindowRect + ")" : ""));
             };
             t.Start();
         }

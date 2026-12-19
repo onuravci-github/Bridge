@@ -1,5 +1,5 @@
 @echo off
-rem Makes the Bridge installer - just double-click. Output: Dist\Bridge-0.0.1-Setup.exe and .sha256  (details: package.log)
+rem Makes the Bridge installer - just double-click. Output: Dist\Bridge-<version>-Setup.exe and .sha256  (details: package.log)
 rem Builds without test code (the Tests folder never goes into the package), then packs it with the Creaps Installer.
 setlocal
 cd /d "%~dp0"
@@ -13,7 +13,7 @@ if not exist "%PACK%" (
   goto failed
 )
 "%PACK%" Installer\manifest.json --out Dist >> "%~dp0package.log" 2>&1 || goto failed
-echo Done: Dist\Bridge-0.0.1-Setup.exe
+echo Done: Dist\Bridge-*-Setup.exe
 goto end
 :failed
 echo Packaging FAILED. Details: package.log

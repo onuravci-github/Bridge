@@ -40,6 +40,8 @@ Bridge is the new name of **Kopru 3.5** and can connect to computers that still 
   pops up over a stream: important ones wait until you leave the stream window. While a fullscreen app or a
   presentation runs, only important ones show. They follow Windows' "Show animations" setting and can be turned off
   in Settings.
+- **Remembers how you stream:** window or full screen, and the window's size and place, whether you switched with
+  Ctrl+Alt+Shift+X, the panel or Settings; the next connection opens the same way.
 - **Your own shortcuts** for the stream, a password lock, a tray icon and "start with Windows".
 - **English and Turkish**, chosen from Windows' language at first start, changeable in Settings.
 
@@ -57,7 +59,7 @@ Bridge is the new name of **Kopru 3.5** and can connect to computers that still 
 
 ## Installation
 
-1. Download `Bridge-0.0.1-Setup.exe` from the [Releases](../../releases) page and run it. It installs for your user only
+1. Download `Bridge-<version>-Setup.exe` from the [Releases](../../releases) page and run it. It installs for your user only
    (no administrator rights) to `%LOCALAPPDATA%\Programs\Creaps\Bridge` and adds Start menu and desktop shortcuts
    (the Creaps Installer, in English or Turkish). If Kopru is running, the installer says so; close Kopru before you
    start Bridge.
@@ -151,7 +153,7 @@ Nothing extra is needed: Bridge is C# 5 for .NET Framework 4.8 and is compiled w
 
 - **`Build.cmd`** (double-click): builds `App\Bridge.exe`. It works even while Bridge is running (the running exe
   is renamed to `Bridge.old.exe` and removed on the next start). Output goes to `build.log`.
-- **`Package.cmd`**: builds without test code and makes `Dist\Bridge-0.0.1-Setup.exe` (and its `.sha256`) with the
+- **`Package.cmd`**: builds without test code and makes `Dist\Bridge-<version>-Setup.exe` (and its `.sha256`) with the
   Creaps Installer's `creaps-pack.exe` (found at `..\CreapsInstaller\Dist\` or through the `CREAPS_PACK` variable).
 
 Layout: `src\` code (`UpdateCheck.cs` is the shared Creaps update check), `Localization\Strings.en.txt` /
@@ -205,6 +207,8 @@ Bridge, **Köprü 3.5**'in yeni adıdır ve hâlâ Köprü kullanan bilgisayarla
   oturum bitti, dosya geldi (Aç / Klasörde göster) ve küçücük bir "pano eşitlendi" bildirimi. Yayının üstünde hiçbir
   şey açılmaz: önemli olanlar yayın penceresinden çıkınca gösterilir. Tam ekran bir uygulama ya da sunum açıkken
   yalnız önemli olanlar görünür. Windows'un "Animasyonları göster" ayarına uyar, Ayarlar'dan kapatılabilir.
+- **Yayını nasıl açtığını hatırlar:** pencere ya da tam ekran, pencerenin boyutu ve yeri; Ctrl+Alt+Shift+X, panel ya da
+  Ayarlar'dan değiştirmen fark etmez, sonraki bağlantı aynı şekilde açılır.
 - Yayın için **kendi kısayolların**, şifre kilidi, saatin yanında simge ve "Windows açılınca başlat".
 - **İngilizce ve Türkçe**: ilk açılışta Windows'un diline göre seçilir, Ayarlar'dan değiştirilebilir.
 
@@ -222,7 +226,7 @@ Bridge, **Köprü 3.5**'in yeni adıdır ve hâlâ Köprü kullanan bilgisayarla
 
 ## Kurulum
 
-1. [Releases](../../releases) sayfasından `Bridge-0.0.1-Setup.exe`'yi indirip çalıştır. Sadece senin kullanıcın için
+1. [Releases](../../releases) sayfasından `Bridge-<version>-Setup.exe`'yi indirip çalıştır. Sadece senin kullanıcın için
    (yönetici izni istemeden) `%LOCALAPPDATA%\Programs\Creaps\Bridge` klasörüne kurulur, Başlat menüsüne ve masaüstüne
    kısayol koyar (Türkçe ya da İngilizce Creaps Installer). Köprü açıksa kurulum bunu söyler; Bridge'i açmadan önce
    Köprü'yü kapat.
@@ -319,7 +323,7 @@ Ek bir şey gerekmez: Bridge, .NET Framework 4.8 için C# 5 ile yazıldı ve Win
 - **`Build.cmd`** (çift tıkla): `App\Bridge.exe`'yi derler. Bridge açıkken bile çalışır (çalışan exe
   `Bridge.old.exe` yapılır, sonraki açılışta silinir). Ayrıntılar `build.log`'a yazılır.
 - **`Package.cmd`**: test kodu olmadan derler ve Creaps Installer'ın `creaps-pack.exe`'si ile
-  `Dist\Bridge-0.0.1-Setup.exe`'yi (ve `.sha256` dosyasını) üretir (`..\CreapsInstaller\Dist\` içinde ya da `CREAPS_PACK`
+  `Dist\Bridge-<version>-Setup.exe`'yi (ve `.sha256` dosyasını) üretir (`..\CreapsInstaller\Dist\` içinde ya da `CREAPS_PACK`
   değişkeniyle bulunur).
 
 Klasörler: `src\` kod (`UpdateCheck.cs` ortak Creaps güncelleme denetimi), `Localization\Strings.en.txt` /

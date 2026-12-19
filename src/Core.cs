@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -52,7 +53,8 @@ namespace Bridge
         public string Quality { get; set; }      // auto | quality | smooth
         public bool GameMouse { get; set; }
         public bool AudioOnHost { get; set; }
-        public string DisplayMode { get; set; }  // fullscreen | windowed
+        public string DisplayMode { get; set; }  // fullscreen | windowed: the last mode used (Settings, Ctrl+Alt+Shift+X, panel)
+        public string WindowRect { get; set; }   // last stream window "x,y,w,h" (screen pixels), null = not known yet
         public int SetupLevel { get; set; }      // last one-time host setup this PC completed
         // Where Alt+Tab and the Windows key go. Moonlight decides it itself (--capture-system-keys), so it is consistent:
         // fullscreen = the other PC in fullscreen, this PC in a window | always = the other PC | never = this PC.
@@ -253,7 +255,7 @@ namespace Bridge
 
     public static class Sys
     {
-        public const string Version = "0.0.1";
+        public const string Version = "0.0.2";
         public const string AppId = "Creaps.Bridge";   // single-instance mutex, Run value name, installer AppId
         public const int SetupLevelNeeded = 4;  // bump when the elevated setup gains a step existing installs need
         // Wire identifiers shared with Kopru 3.5 (the app Bridge replaces). They stay Turkish-derived on purpose and must
@@ -740,8 +742,7 @@ namespace Bridge
         public static string Stream(string host, AppConfig cfg, string displayMode, int capKbps, out Process proc, out int usedKbps)
         {
             proc = null; usedKbps = 0;
-            var mode = displayMode ?? cfg.DisplayMode ?? "fullscreen";
-            bool windowed = mode == "windowed";  // stream stays at full resolution; Bridge shrinks the window
+            bool windowed = LaunchMode(displayMode, cfg) == "windowed";  // stream stays at full resolution; Bridge shrinks the window
             if (Offline) return Loc.T("err.nomoonlight");
             var ml = FindMoonlight();
             if (ml == null) return Loc.T("err.nomoonlight");
@@ -765,11 +766,43 @@ namespace Bridge
             // Controllers this PC's own Sunshine made for someone streaming in are not real: don't send them along.
             var fake = VirtualPadIds();
             if (fake.Count > 0) psi.EnvironmentVariables["SDL_GAMECONTROLLER_IGNORE_DEVICES"] = string.Join(",", fake);
-            Log.Write("stream " + host + " " + cfg.Quality + " " + w + "x" + h + "@" + hz + " " + mode + " " + (kbps > 0 ? kbps + "kbps" : "auto") + (remote ? " remote" : " local") + (cfg.AudioOnHost ? " audio-both" : " audio-here") +
+            Log.Write("stream " + host + " " + cfg.Quality + " " + w + "x" + h + "@" + hz + " " + (windowed ? "windowed" : "fullscreen") + " " + (kbps > 0 ? kbps + "kbps" : "auto") + (remote ? " remote" : " local") + (cfg.AudioOnHost ? " audio-both" : " audio-here") +
                 (fake.Count > 0 ? " ignore-pads " + string.Join(",", fake) : ""));
             proc = Process.Start(psi);
             return null;
         }
+
+        /// <summary>The mode a stream starts in: the one asked for (card menu), else the last one used.</summary>
+        public static string LaunchMode(string requested, AppConfig cfg)
+        {
+            var m = requested ?? cfg.DisplayMode;
+            return m == "windowed" ? "windowed" : "fullscreen";
+        }
+
+        /// <summary>
+        /// Where a stream window goes: the remembered rectangle if it still sits mostly on one of the screens (size kept,
+        /// at least 320x200), else 3/4 of the screen, centred, at the stream's aspect ratio.
+        /// </summary>
+        public static Rectangle WindowPlace(string saved, Rectangle[] workAreas, Rectangle screen, int streamW, int streamH, int captionH, int frameH)
+        {
+            var p = (saved ?? "").Split(',');
+            int x, y, w, h;
+            if (p.Length == 4 && int.TryParse(p[0], out x) && int.TryParse(p[1], out y) && int.TryParse(p[2], out w) && int.TryParse(p[3], out h) && w >= 320 && h >= 200)
+            {
+                var r = new Rectangle(x, y, w, h);
+                foreach (var wa in workAreas)
+                {
+                    var i = Rectangle.Intersect(wa, r);
+                    if (i.Width * (long)i.Height * 2 >= w * (long)h) return r;   // at least half of it is visible
+                }
+            }
+            int width = screen.Width * 3 / 4;
+            int height = width * streamH / Math.Max(1, streamW) + captionH + frameH * 2;
+            if (height > screen.Height * 9 / 10) { height = screen.Height * 9 / 10; width = (height - captionH) * streamW / Math.Max(1, streamH); }
+            return new Rectangle(screen.Left + (screen.Width - width) / 2, screen.Top + (screen.Height - height) / 2, width, height);
+        }
+
+        public static string RectText(Rectangle r) { return r.X + "," + r.Y + "," + r.Width + "," + r.Height; }
 
         /// <summary>Moonlight's command line for a stream (without the bitrate).</summary>
         public static List<string> StreamArgs(string host, bool windowed, int w, int h, int hz, AppConfig cfg)
