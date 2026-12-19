@@ -47,6 +47,34 @@ namespace Bridge
         }
 
         public static int P(int v) { return (int)Math.Round(v * Scale); }
+
+        /// <summary>Rounded window corners (Windows 11; nothing happens on Windows 10).</summary>
+        public static void RoundCorners(IntPtr hwnd)
+        {
+            int round = 2;   // DWMWCP_ROUND
+            try { DwmSetWindowAttribute(hwnd, 33 /*DWMWA_WINDOW_CORNER_PREFERENCE*/, ref round, 4); } catch { }
+        }
+
+        /// <summary>Dark tooltip with a thin border, matching the rest of Bridge (Windows' own is a yellow-white box).</summary>
+        public static ToolTip Tip()
+        {
+            var t = new ToolTip { OwnerDraw = true, InitialDelay = 250, AutoPopDelay = 15000, BackColor = Card, ForeColor = Text };
+            var font = F(9);
+            var flags = TextFormatFlags.WordBreak | TextFormatFlags.Left | TextFormatFlags.VerticalCenter;
+            t.Popup += (s, e) =>
+            {
+                var text = t.GetToolTip(e.AssociatedControl) ?? "";
+                var size = TextRenderer.MeasureText(text, font, new Size(P(340), 0), flags);
+                e.ToolTipSize = new Size(size.Width + P(20), size.Height + P(12));
+            };
+            t.Draw += (s, e) =>
+            {
+                using (var b = new SolidBrush(Card)) e.Graphics.FillRectangle(b, e.Bounds);
+                using (var p = new Pen(Color.FromArgb(52, 58, 72))) e.Graphics.DrawRectangle(p, 0, 0, e.Bounds.Width - 1, e.Bounds.Height - 1);
+                TextRenderer.DrawText(e.Graphics, e.ToolTipText, font, Rectangle.Inflate(e.Bounds, -P(10), -P(6)), Text, flags);
+            };
+            return t;
+        }
         public static Font F(float size, FontStyle st = FontStyle.Regular) { return new Font("Segoe UI", size, st); }
 
         public static void Style(Form f, string title, int w, int h)
@@ -96,7 +124,7 @@ namespace Bridge
 
         public static ComboBox Combo()
         {
-            var c = new ComboBox
+            var c = new DarkCombo
             {
                 DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
                 BackColor = Input, ForeColor = Text, Font = F(10.5f),
@@ -106,7 +134,7 @@ namespace Bridge
             {
                 if (e.Index < 0) return;
                 bool sel = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
-                using (var b = new SolidBrush(sel ? Accent : Input)) e.Graphics.FillRectangle(b, e.Bounds);
+                using (var b = new SolidBrush(sel ? Color.FromArgb(46, 58, 84) : Input)) e.Graphics.FillRectangle(b, e.Bounds);
                 TextRenderer.DrawText(e.Graphics, c.Items[e.Index].ToString(), c.Font,
                     new Rectangle(e.Bounds.X + P(6), e.Bounds.Y, e.Bounds.Width - P(6), e.Bounds.Height), Text,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
@@ -169,6 +197,166 @@ namespace Bridge
         {
             if (c.IsDisposed) return;
             try { if (c.InvokeRequired) c.BeginInvoke(a); else a(); } catch (ObjectDisposedException) { } catch (InvalidOperationException) { }
+        }
+    }
+
+    /// <summary>
+    /// Bridge's own menus (card "•••", tray icon, stream panel): dark card colour, thin border, rounded highlight on the
+    /// row under the mouse, blue check marks, rounded window corners on Windows 11 - instead of Windows' plain white menu.
+    /// </summary>
+    public class ModernMenu : ContextMenuStrip
+    {
+        public ModernMenu()
+        {
+            ShowImageMargin = false;
+            Font = Theme.F(10);
+            BackColor = Theme.Card;
+            ForeColor = Theme.Text;
+            Padding = new Padding(Theme.P(4));
+            Renderer = new ModernMenuRenderer();
+            ItemAdded += (s, e) => Style(e.Item);
+            Opened += delegate { Theme.RoundCorners(Handle); };
+        }
+
+        static void Style(ToolStripItem it)
+        {
+            if (it is ToolStripSeparator) { it.Margin = new Padding(0, Theme.P(3), 0, Theme.P(3)); return; }
+            it.Padding = new Padding(Theme.P(10), Theme.P(5), Theme.P(14), Theme.P(5));
+            it.ForeColor = it.Enabled ? Theme.Text : Theme.Muted;
+        }
+    }
+
+    public class ModernMenuRenderer : ToolStripRenderer
+    {
+        static readonly Color Hot = Color.FromArgb(46, 58, 84);
+
+        protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+        {
+            using (var b = new SolidBrush(Theme.Card)) e.Graphics.FillRectangle(b, e.AffectedBounds);
+        }
+
+        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+        {
+            using (var p = new Pen(Color.FromArgb(52, 58, 72))) e.Graphics.DrawRectangle(p, 0, 0, e.ToolStrip.Width - 1, e.ToolStrip.Height - 1);
+        }
+
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+        {
+            if (!e.Item.Selected || !e.Item.Enabled) return;
+            var g = e.Graphics;
+            var old = g.SmoothingMode;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using (var path = NoteArt.Round(new RectangleF(Theme.P(4), 1, e.Item.Width - Theme.P(8), e.Item.Height - 2), Theme.P(6)))
+            using (var b = new SolidBrush(Hot)) g.FillPath(b, path);
+            g.SmoothingMode = old;
+        }
+
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+        {
+            e.TextColor = e.Item.Enabled ? Theme.Text : Theme.Muted;
+            base.OnRenderItemText(e);
+        }
+
+        protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
+        {
+            int y = e.Item.Height / 2;
+            using (var p = new Pen(Color.FromArgb(52, 58, 72))) e.Graphics.DrawLine(p, Theme.P(10), y, e.Item.Width - Theme.P(10), y);
+        }
+
+        protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
+        {
+            var g = e.Graphics;
+            var r = e.ImageRectangle;
+            var old = g.SmoothingMode;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            float s = Math.Min(r.Width, r.Height);
+            float x = r.X + (r.Width - s) / 2f, y = r.Y + (r.Height - s) / 2f;
+            using (var pen = new Pen(Theme.Accent, Math.Max(1.6f, s * 0.14f)) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round, LineJoin = System.Drawing.Drawing2D.LineJoin.Round })
+                g.DrawLines(pen, new[] { new PointF(x + s * 0.18f, y + s * 0.52f), new PointF(x + s * 0.42f, y + s * 0.74f), new PointF(x + s * 0.84f, y + s * 0.28f) });
+            g.SmoothingMode = old;
+        }
+
+        protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
+        {
+            e.ArrowColor = Theme.Muted;
+            base.OnRenderArrow(e);
+        }
+    }
+
+    /// <summary>
+    /// A drop-down list in Bridge's dark style: Windows draws a light frame and a grey arrow box around a flat ComboBox,
+    /// so both are painted over: a thin dark frame (blue while hovered or focused) and a plain chevron.
+    /// </summary>
+    public class DarkCombo : ComboBox
+    {
+        static readonly Color Frame = Color.FromArgb(56, 62, 78);
+        bool hot;
+
+        public DarkCombo()
+        {
+            MouseEnter += delegate { hot = true; Invalidate(); };
+            MouseLeave += delegate { hot = false; Invalidate(); };
+            GotFocus += delegate { Invalidate(); };
+            LostFocus += delegate { Invalidate(); };
+            DropDownClosed += delegate { Invalidate(); };
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if (m.Msg == 0x000F /*WM_PAINT*/)
+                using (var g = Graphics.FromHwnd(Handle)) Chrome(g);
+            else if ((m.Msg == 0x0317 /*WM_PRINT*/ || m.Msg == 0x0318 /*WM_PRINTCLIENT*/) && m.WParam != IntPtr.Zero)
+                using (var g = Graphics.FromHdc(m.WParam)) Chrome(g);
+        }
+
+        void Chrome(Graphics g)
+        {
+            int w = Width, h = Height, btn = Theme.P(28);
+            using (var bg = new SolidBrush(Theme.Input))
+            {
+                g.FillRectangle(bg, w - btn, 1, btn - 1, h - 2);      // the arrow box
+                using (var inner = new Pen(Theme.Input, 2)) g.DrawRectangle(inner, 1, 1, w - 3, h - 3);   // Windows' light inner frame
+            }
+            using (var frame = new Pen(hot || Focused || DroppedDown ? Theme.Accent : Frame)) g.DrawRectangle(frame, 0, 0, w - 1, h - 1);
+            float cx = w - btn / 2f, cy = h / 2f, a = Theme.P(4);
+            var old = g.SmoothingMode;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using (var pen = new Pen(hot || DroppedDown ? Theme.Text : Theme.Muted, Math.Max(1.4f, Theme.Scale * 1.4f)) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round })
+                g.DrawLines(pen, new[] { new PointF(cx - a, cy - a / 2), new PointF(cx, cy + a / 2), new PointF(cx + a, cy - a / 2) });
+            g.SmoothingMode = old;
+        }
+    }
+
+    /// <summary>Check box in Bridge's dark style: a rounded dark box, blue with a white tick when on.</summary>
+    public class DarkCheck : CheckBox
+    {
+        bool hot;
+        public DarkCheck()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+            Cursor = Cursors.Hand;
+            MouseEnter += delegate { hot = true; Invalidate(); };
+            MouseLeave += delegate { hot = false; Invalidate(); };
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Parent != null ? Parent.BackColor : Theme.Bg);
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            int s = Theme.P(18);
+            var box = new RectangleF(1.5f, (Height - s) / 2f, s, s);
+            using (var path = NoteArt.Round(box, Theme.P(5)))
+            {
+                using (var fill = new SolidBrush(Checked ? Theme.Accent : Theme.Input)) g.FillPath(fill, path);
+                using (var pen = new Pen(Checked ? Theme.Accent : hot ? Color.FromArgb(110, 120, 145) : Color.FromArgb(70, 77, 95), Math.Max(1f, Theme.Scale))) g.DrawPath(pen, path);
+            }
+            if (Checked)
+                using (var tick = new Pen(Color.White, Math.Max(1.6f, s * 0.12f)) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round, LineJoin = System.Drawing.Drawing2D.LineJoin.Round })
+                    g.DrawLines(tick, new[] { new PointF(box.X + s * 0.24f, box.Y + s * 0.52f), new PointF(box.X + s * 0.43f, box.Y + s * 0.70f), new PointF(box.X + s * 0.77f, box.Y + s * 0.32f) });
+            TextRenderer.DrawText(g, Text, Font, new Rectangle((int)box.Right + Theme.P(10), 0, Width - (int)box.Right - Theme.P(10), Height), Enabled ? ForeColor : Theme.Muted,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
         }
     }
 
@@ -387,123 +575,186 @@ namespace Bridge
     }
 
     // ---------------------------------------------------------------- settings
+    /// <summary>
+    /// Settings, short like the other Creaps apps: the four main choices and three switches; everything else in
+    /// "Advanced" (closed by default). Every change is saved at once, so there is no Save button.
+    /// </summary>
     public class SettingsForm : Form
     {
-        readonly ComboBox quality, display, audio, keys, language;
-        readonly CheckBox gameMouse, autoStart, keepInTray, clipShare, notify, autoUpdate;
         static readonly string[] Languages = { "en", "tr" };
         /// <summary>The language was changed and the user wants Bridge restarted now.</summary>
         public bool RestartWanted;
+        public bool AdvancedOpen { get { return advanced.Visible; } }
+
+        readonly AppConfig cfg;
+        readonly ToolTip tip = Theme.Tip();
+        readonly Panel advanced;
+        readonly LinkLabel advLink;
+        readonly Control footer;
+        readonly int labelW = Theme.P(118), rowW = Theme.P(404), left = Theme.P(26);
 
         public SettingsForm(AppConfig cfg, MainForm main)
         {
-            Theme.Style(this, Loc.T("main.settings"), 480, 600);
+            this.cfg = cfg;
+            Theme.Style(this, Loc.T("main.settings"), 456, 400);
             Theme.Dialog(this);
-            AutoScroll = true;
-            var s = new Stack(this, 28, 22, 404);
-            s.Add(Theme.Lbl(Loc.T("main.settings"), 16, Theme.Text, FontStyle.Bold), 14);
+            int y = Theme.P(18);
+            var title = Theme.Lbl(Loc.T("main.settings"), 15, Theme.Text, FontStyle.Bold);
+            title.Location = new Point(left - Theme.P(2), y);
+            Controls.Add(title);
+            y += Theme.P(44);
 
-            s.Add(Theme.Lbl("Language / Dil", 9.5f, Theme.Muted), 4);
-            language = s.Add(Theme.Combo(), 14);
-            language.Items.Add("English");
-            language.Items.Add("T\u00fcrk\u00e7e");   // "Turkish" in Turkish
-            language.SelectedIndex = Math.Max(0, Array.IndexOf(Languages, Loc.Lang));
-
-            s.Add(Theme.Lbl(Loc.T("set.picture"), 9.5f, Theme.Muted), 4);
-            quality = s.Add(Theme.Combo(), 4);
-            foreach (var q in Theme.QualityItems()) quality.Items.Add(q);
-            int qi = Array.IndexOf(Sys.Profiles, cfg.Quality);
-            quality.SelectedIndex = qi < 0 ? 0 : qi;
-            s.Add(Theme.Wrap(Loc.F("set.picture.hint", Hotkeys.Format(Hotkeys.Get(cfg, "panel"))), 8.5f, Theme.Muted, Theme.P(404)), 14);
-
-            s.Add(Theme.Lbl(Loc.T("set.mode"), 9.5f, Theme.Muted), 4);
-            display = s.Add(Theme.Combo(), 4);
-            display.Items.Add(Loc.T("set.mode.full"));
-            display.Items.Add(Loc.T("set.mode.window"));
-            display.SelectedIndex = cfg.DisplayMode == "windowed" ? 1 : 0;
-            s.Add(Theme.Wrap(Loc.F("set.mode.hint", Hotkeys.Format(Hotkeys.Get(cfg, "fullscreen"))), 8.5f, Theme.Muted, Theme.P(404)), 14);
-
-            s.Add(Theme.Lbl(Loc.T("set.keys"), 9.5f, Theme.Muted), 4);
-            keys = s.Add(Theme.Combo(), 4);
-            foreach (var n in AppConfig.SystemKeyNames) keys.Items.Add(n);
-            keys.SelectedIndex = Math.Max(0, Array.IndexOf(AppConfig.SystemKeyModes, cfg.SystemKeys));
-            s.Add(Theme.Wrap(Loc.F("set.keys.hint", Hotkeys.Format(Hotkeys.Get(cfg, "mouse"))), 8.5f, Theme.Muted, Theme.P(404)), 14);
-
-            s.Add(Theme.Lbl(Loc.T("set.audio"), 9.5f, Theme.Muted), 4);
-            audio = s.Add(Theme.Combo(), 14);
-            audio.Items.Add(Loc.T("set.audio.here"));
-            audio.Items.Add(Loc.T("set.audio.both"));
-            audio.SelectedIndex = cfg.AudioOnHost ? 1 : 0;
-
-            gameMouse = s.Add(new CheckBox { Text = Loc.T("set.gamemouse"), Checked = cfg.GameMouse, ForeColor = Theme.Text, Height = Theme.P(28) }, 2);
-            autoStart = s.Add(new CheckBox { Text = Loc.T("set.autostart"), Checked = Sys.AutoStart, ForeColor = Theme.Text, Height = Theme.P(28) }, 2);
-            keepInTray = s.Add(new CheckBox { Text = Loc.T("set.tray"), Checked = cfg.KeepInTray, ForeColor = Theme.Text, Height = Theme.P(28) }, 2);
-            clipShare = s.Add(new CheckBox { Text = Loc.T("set.clip"), Checked = cfg.ClipShare, ForeColor = Theme.Text, Height = Theme.P(28) }, 2);
-            bool installed = Updater.App != null;   // a dev build has no update check at all
-            notify = s.Add(new CheckBox { Text = Loc.T("set.notify"), Checked = !cfg.MuteNotifications, ForeColor = Theme.Text, Height = Theme.P(28) }, installed ? 2 : 16);
-            if (installed) autoUpdate = s.Add(new CheckBox { Text = Loc.T("upd.auto"), Checked = !cfg.UpdateCheckOff, ForeColor = Theme.Text, Height = Theme.P(28) }, 16);
-
-            var save = s.Add(Theme.Btn(Loc.T("btn.save")), 22);
-            save.Click += delegate
+            // ---- main choices: label left, list right
+            var language = Row(this, ref y, "Language / Dil", null, new[] { "English", "T\u00fcrk\u00e7e" }, Math.Max(0, Array.IndexOf(Languages, Loc.Lang)));
+            language.SelectedIndexChanged += delegate
             {
-                cfg.Quality = Sys.Profiles[Math.Max(0, quality.SelectedIndex)];
-                cfg.DisplayMode = display.SelectedIndex == 1 ? "windowed" : "fullscreen";
-                cfg.AudioOnHost = audio.SelectedIndex == 1;
-                cfg.SystemKeys = AppConfig.SystemKeyModes[Math.Max(0, keys.SelectedIndex)];
-                cfg.GameMouse = gameMouse.Checked;
-                cfg.KeepInTray = keepInTray.Checked;
-                cfg.ClipShare = clipShare.Checked;
-                cfg.MuteNotifications = !notify.Checked;
-                if (autoUpdate != null) cfg.UpdateCheckOff = !autoUpdate.Checked;
-                if (autoStart.Checked != Sys.AutoStart) Sys.AutoStart = autoStart.Checked;
                 var lang = Languages[Math.Max(0, language.SelectedIndex)];
-                bool langChanged = lang != Loc.Lang;
-                if (langChanged) cfg.Language = lang;
-                cfg.Save();
-                if (langChanged)
-                {
-                    // asked in the language just picked
-                    var t = Loc.Load(lang);
-                    string ask;
-                    if (!t.TryGetValue("lang.restart", out ask)) ask = Loc.T("lang.restart");
-                    RestartWanted = MessageBox.Show(this, ask, "Bridge", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
-                }
-                Close();
+                if (lang == Loc.Lang) return;
+                cfg.Language = lang; cfg.Save();
+                var t = Loc.Load(lang);   // asked in the language just picked
+                string ask;
+                if (!t.TryGetValue("lang.restart", out ask)) ask = Loc.T("lang.restart");
+                RestartWanted = MessageBox.Show(this, ask, "Bridge", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes;
+                if (RestartWanted) Close();
             };
+            int qi = Array.IndexOf(Sys.Profiles, cfg.Quality);
+            var quality = Row(this, ref y, Loc.T("set.picture"), Loc.F("set.picture.hint", Hotkeys.Format(Hotkeys.Get(cfg, "panel"))), Theme.QualityItems(), qi < 0 ? 0 : qi);
+            quality.SelectedIndexChanged += delegate { cfg.Quality = Sys.Profiles[Math.Max(0, quality.SelectedIndex)]; cfg.Save(); };
+            var display = Row(this, ref y, Loc.T("set.mode"), Loc.F("set.mode.hint", Hotkeys.Format(Hotkeys.Get(cfg, "fullscreen"))),
+                new[] { Loc.T("set.mode.full"), Loc.T("set.mode.window") }, cfg.DisplayMode == "windowed" ? 1 : 0);
+            display.SelectedIndexChanged += delegate { cfg.DisplayMode = display.SelectedIndex == 1 ? "windowed" : "fullscreen"; cfg.Save(); };
+            var audio = Row(this, ref y, Loc.T("set.audio"), null, new[] { Loc.T("set.audio.here"), Loc.T("set.audio.both") }, cfg.AudioOnHost ? 1 : 0);
+            audio.SelectedIndexChanged += delegate { cfg.AudioOnHost = audio.SelectedIndex == 1; cfg.Save(); };
 
-            s.Add(new Panel { Height = 1, BackColor = Theme.Input }, 16);
+            // ---- the three switches most people want
+            y += Theme.P(4);
+            Check(this, ref y, Loc.T("set.autostart"), Sys.AutoStart, v => Sys.AutoStart = v);
+            Check(this, ref y, Loc.T("set.clip"), cfg.ClipShare, v => { cfg.ClipShare = v; cfg.Save(); });
+            Check(this, ref y, Loc.T("set.notify"), !cfg.MuteNotifications, v => { cfg.MuteNotifications = !v; cfg.Save(); });
 
-            var hk = s.Add(Theme.Btn(Loc.T("set.hotkeys"), false), 10);
-            hk.Click += delegate { using (var f = new HotkeyForm(cfg)) if (f.ShowDialog(this) == DialogResult.OK) main.HotkeysChanged(); };
+            // ---- Advanced (closed)
+            y += Theme.P(8);
+            advLink = Theme.Link("");
+            advLink.Location = new Point(left, y);
+            advLink.LinkClicked += delegate { ShowAdvanced(!advanced.Visible); };
+            Controls.Add(advLink);
+            y += Theme.P(26);
 
-            var snd = s.Add(Theme.Btn(Loc.T("set.speaker"), false), 10);
-            snd.Click += delegate { Close(); main.ChooseSpeaker(); };
+            advanced = new Panel { Location = new Point(0, y), Width = Theme.P(456), BackColor = Theme.Bg, Visible = false };
+            int ay = Theme.P(2);
+            var keys = Row(advanced, ref ay, Loc.T("set.keys"), Loc.F("set.keys.hint", Hotkeys.Format(Hotkeys.Get(cfg, "mouse"))),
+                AppConfig.SystemKeyNames, Math.Max(0, Array.IndexOf(AppConfig.SystemKeyModes, cfg.SystemKeys)), true);
+            keys.SelectedIndexChanged += delegate { cfg.SystemKeys = AppConfig.SystemKeyModes[Math.Max(0, keys.SelectedIndex)]; cfg.Save(); };
+            Check(advanced, ref ay, Loc.T("set.gamemouse"), cfg.GameMouse, v => { cfg.GameMouse = v; cfg.Save(); });
+            Check(advanced, ref ay, Loc.T("set.tray"), cfg.KeepInTray, v => { cfg.KeepInTray = v; cfg.Save(); });
+            if (Updater.App != null)   // a dev build has no update check at all
+                Check(advanced, ref ay, Loc.T("upd.auto"), !cfg.UpdateCheckOff, v => { cfg.UpdateCheckOff = !v; cfg.Save(); });
+            ay += Theme.P(6);
+            LinkRow(advanced, ref ay, Loc.T("set.speaker"), delegate { Close(); main.ChooseSpeaker(); });
+            LinkRow(advanced, ref ay, Loc.T("set.hotkeys"), delegate { using (var f = new HotkeyForm(cfg)) if (f.ShowDialog(this) == DialogResult.OK) main.HotkeysChanged(); });
+            LinkRow(advanced, ref ay, Sys.FindTailscale() == null ? Loc.T("set.ts.install") : Loc.T("set.ts.open"), delegate { main.SetupTailscale(); Close(); });
+            LinkRow(advanced, ref ay, Loc.T("host.repair"), delegate { Close(); main.Repair(); });
+            advanced.Height = ay + Theme.P(4);
+            Controls.Add(advanced);
 
-            var pwBtn = s.Add(Theme.Btn(Loc.T("pwc.title"), false), 10);
-            pwBtn.Click += delegate { using (var f = new PasswordForm(cfg)) if (f.ShowDialog(this) == DialogResult.OK) main.Password = f.NewPassword; };
-
-            var ts = Sys.FindTailscale();
-            var tsBtn = s.Add(Theme.Btn(ts == null ? Loc.T("set.ts.install") : Loc.T("set.ts.open"), false), 10);
-            tsBtn.Click += delegate { main.SetupTailscale(); Close(); };
-
-            var repair = s.Add(Theme.Btn(Loc.T("host.repair"), false), 14);
-            repair.Click += delegate { Close(); main.Repair(); };
-
-            if (installed)
+            // ---- footer: version · check for updates · change password
+            var foot = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Theme.Bg, Margin = Padding.Empty, Padding = Padding.Empty };
+            var line = new Panel { Height = 1, BackColor = Theme.Input, Width = rowW, Left = left };
+            var ver = Theme.Lbl(Loc.F("app.version", Sys.Version), 8.5f, Theme.Muted);
+            ver.Margin = new Padding(0, Theme.P(3), 0, 0);
+            foot.Controls.Add(ver);
+            var status = Theme.Lbl("", 8.5f, Theme.Muted);
+            if (Updater.App != null)
             {
-                var upd = s.Add(Theme.Btn(Loc.T("upd.check"), false), 6);
-                var updText = s.Add(Theme.Wrap("", 9f, Theme.Muted, Theme.P(404)), 8);
-                upd.Click += delegate
+                foot.Controls.Add(Dot());
+                var upd = FootLink(Loc.T("upd.check"));
+                upd.LinkClicked += delegate
                 {
                     upd.Enabled = false;
-                    updText.Text = Loc.T("upd.checking");
-                    main.CheckForUpdatesNow(msg => Theme.Ui(this, () => { upd.Enabled = true; updText.Text = msg; }));
+                    status.Text = Loc.T("upd.checking");
+                    main.CheckForUpdatesNow(msg => Theme.Ui(this, () => { upd.Enabled = true; status.Text = msg; }));
                 };
+                foot.Controls.Add(upd);
             }
+            foot.Controls.Add(Dot());
+            var pw = FootLink(Loc.T("pwc.title"));
+            pw.LinkClicked += delegate { using (var f = new PasswordForm(cfg)) if (f.ShowDialog(this) == DialogResult.OK) main.Password = f.NewPassword; };
+            foot.Controls.Add(pw);
+            var footBox = new Panel { Width = Theme.P(456), BackColor = Theme.Bg };
+            line.Top = 0; foot.Location = new Point(left, Theme.P(12)); status.Location = new Point(left, Theme.P(36));
+            footBox.Controls.AddRange(new Control[] { line, foot, status });
+            footBox.Height = Theme.P(58);
+            Controls.Add(footBox);
+            footer = footBox;
+            ShowAdvanced(false);
+        }
 
-            var ver = s.Add(Theme.Lbl(Loc.F("app.version", Sys.Version), 8.5f, Theme.Muted), 0);
-            int wanted = ver.Bottom + Theme.P(20);
-            ClientSize = new Size(ClientSize.Width, Math.Min(wanted, Screen.PrimaryScreen.WorkingArea.Height - Theme.P(60)));
+        public void ShowAdvanced(bool open)
+        {
+            advanced.Visible = open;
+            advLink.Text = Loc.T("set.advanced") + (open ? "  \u25BE" : "  \u25B8");
+            footer.Top = (open ? advanced.Bottom : advanced.Top) + Theme.P(8);
+            ClientSize = new Size(ClientSize.Width, Math.Min(footer.Bottom + Theme.P(4), Screen.PrimaryScreen.WorkingArea.Height - Theme.P(60)));
+        }
+
+        /// <summary>A label and its list on one line; with stacked, the label above a full-width list (long choices).</summary>
+        ComboBox Row(Control parent, ref int y, string label, string hint, string[] items, int selected, bool stacked = false)
+        {
+            var l = Theme.Lbl(label + (hint != null ? "  \u24D8" : ""), 9.5f, Theme.Muted);
+            l.AutoSize = false; l.AutoEllipsis = true;
+            l.SetBounds(left, y + (stacked ? 0 : Theme.P(5)), stacked ? rowW : labelW, Theme.P(22));
+            if (hint != null) { tip.SetToolTip(l, hint); l.Cursor = Cursors.Help; }
+            if (stacked) y += Theme.P(24);
+            var c = Theme.Combo();
+            if (stacked) c.SetBounds(left, y, rowW, c.Height);
+            else c.SetBounds(left + labelW, y, rowW - labelW, c.Height);
+            foreach (var it in items) c.Items.Add(it);
+            c.SelectedIndex = Math.Min(selected, items.Length - 1);
+            int widest = 0;
+            using (var g = c.CreateGraphics()) foreach (var it in items) widest = Math.Max(widest, TextRenderer.MeasureText(g, it, c.Font).Width);
+            c.DropDownWidth = Math.Max(c.Width, widest + Theme.P(24));
+            if (hint != null) tip.SetToolTip(c, hint);
+            parent.Controls.Add(l); parent.Controls.Add(c);
+            y += c.Height + Theme.P(10);
+            return c;
+        }
+
+        void Check(Control parent, ref int y, string text, bool on, Action<bool> changed)
+        {
+            var b = new DarkCheck { Text = text, Checked = on, ForeColor = Theme.Text, AutoSize = false, Height = Theme.P(26), Width = rowW, Left = left, Top = y };
+            b.CheckedChanged += delegate { changed(b.Checked); };
+            parent.Controls.Add(b);
+            y += Theme.P(28);
+        }
+
+        void LinkRow(Control parent, ref int y, string text, LinkLabelLinkClickedEventHandler click)
+        {
+            var l = Theme.Link(text);
+            l.Location = new Point(left, y);
+            l.LinkClicked += click;
+            parent.Controls.Add(l);
+            y += Theme.P(26);
+        }
+
+        LinkLabel FootLink(string text)
+        {
+            var l = Theme.Link(text);
+            l.Font = Theme.F(8.5f);
+            l.Margin = new Padding(0, Theme.P(3), 0, 0);
+            return l;
+        }
+
+        Label Dot()
+        {
+            var d = Theme.Lbl("\u00B7", 8.5f, Theme.Muted);
+            d.Margin = new Padding(Theme.P(4), Theme.P(3), Theme.P(4), 0);
+            return d;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) tip.Dispose();
+            base.Dispose(disposing);
         }
     }
     // ---------------------------------------------------------------- virtual speaker picker

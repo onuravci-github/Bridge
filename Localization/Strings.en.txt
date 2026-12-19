@@ -149,19 +149,19 @@ set.picture=Picture
 set.picture.hint=While connected you can also change it from the panel opened with {0}.
 set.mode=Display mode
 set.mode.full=Full screen
-set.mode.window=Window (resizable from its edges)
+set.mode.window=Window
 set.mode.hint=While connected you switch with {0}.
 set.audio=Sound
-set.audio.here=Only here (the other computer stays silent)
+set.audio.here=Only on this computer
 set.audio.both=On both computers
-set.gamemouse=Game mouse mode (the camera turns properly in FPS games)
-set.autostart=Start Bridge with Windows (in the background)
-set.tray=Keep running next to the clock when closed / minimized
-set.clip=Share copy-paste between both computers
+set.gamemouse=Game mouse (for FPS games)
+set.autostart=Start with Windows
+set.tray=Keep running in the tray when closed
+set.clip=Shared clipboard
 set.hotkeys=Change shortcuts
 set.speaker=This computer's sound source
 set.ts.install=Set up access from outside home (Tailscale)
-set.ts.open=Access from outside home: open Tailscale
+set.ts.open=Open Tailscale (access from outside home)
 lang.restart=Restart Bridge now to switch the language?
 
 # ---- sound source
@@ -246,7 +246,7 @@ files.sent=Sent
 files.sent.info=In the Downloads folder on the other side.   {0} s
 
 # ---- notifications
-set.notify=Show notifications (connection, received files, clipboard)
+set.notify=Notifications
 note.recv.one=Received from {0}
 note.recv.many={0} files received from {1}
 note.open=Open
@@ -265,7 +265,7 @@ note.dur.hour={0} h {1} min
 keys.fullscreen=There in full screen, here in a window (recommended)
 keys.always=Always there (the other computer)
 keys.never=Always here (this computer)
-set.keys=Alt+Tab and the Windows key go
+set.keys=Alt+Tab, Windows key
 set.keys.hint=While the mouse is released ({0}) they always stay on this computer. Changing it from the panel reopens the stream.
 
 # ---- updates
@@ -280,3 +280,4 @@ upd.update=Update
 upd.later=Later
 upd.skip=Skip this version
 upd.launchfail=The update couldn't be started. Try again later.
+set.advanced=Advanced

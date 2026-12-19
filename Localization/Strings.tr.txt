@@ -149,19 +149,19 @@ set.picture=Görüntü
 set.picture.hint=Bağlıyken {0} ile açılan panelden de değiştirebilirsin.
 set.mode=Görüntü modu
 set.mode.full=Tam ekran
-set.mode.window=Pencere (kenarlarından büyütülüp küçültülebilir)
+set.mode.window=Pencere
 set.mode.hint=Bağlıyken {0} ile geçiş yaparsın.
 set.audio=Ses
-set.audio.here=Sadece bende (karşı bilgisayar sessiz)
+set.audio.here=Sadece bende
 set.audio.both=İki bilgisayarda da
-set.gamemouse=Oyun modu mouse (FPS oyunlarında kamera düzgün döner)
-set.autostart=Windows açılınca Bridge'i başlat (arka planda)
-set.tray=Kapatınca / küçültünce saatin yanında çalışsın
-set.clip=Kopyala-yapıştır iki bilgisayarda ortak olsun
+set.gamemouse=Oyun modu mouse (FPS oyunları için)
+set.autostart=Windows açılınca başlat
+set.tray=Kapatınca simge olarak çalışsın
+set.clip=Ortak pano
 set.hotkeys=Kısayolları değiştir
 set.speaker=Bu bilgisayarın ses kaynağı
 set.ts.install=Ev dışından erişimi kur (Tailscale)
-set.ts.open=Ev dışından erişim: Tailscale'i aç
+set.ts.open=Tailscale'i aç (ev dışından erişim)
 lang.restart=Dilin değişmesi için Bridge şimdi yeniden başlatılsın mı?
 
 # ---- ses kaynağı
@@ -246,7 +246,7 @@ files.sent=Gönderildi
 files.sent.info=Karşıda İndirilenler klasöründe.   {0} sn
 
 # ---- bildirimler
-set.notify=Bildirimleri göster (bağlantı, gelen dosyalar, pano)
+set.notify=Bildirimler
 note.recv.one={0} bilgisayarından dosya geldi
 note.recv.many={1} bilgisayarından {0} dosya geldi
 note.open=Aç
@@ -265,7 +265,7 @@ note.dur.hour={0} sa {1} dk
 keys.fullscreen=Tam ekranda karşıya, pencerede bana (önerilen)
 keys.always=Her zaman karşıya
 keys.never=Her zaman bende
-set.keys=Alt+Tab ve Windows tuşu nereye gitsin
+set.keys=Alt+Tab, Windows tuşu
 set.keys.hint=Mouse bırakılmışken ({0}) her zaman bu bilgisayarda kalır. Panelden değiştirince yayın yeniden açılır.
 
 # ---- güncellemeler
@@ -280,3 +280,4 @@ upd.update=Güncelle
 upd.later=Sonra
 upd.skip=Bu sürümü atla
 upd.launchfail=Güncelleme başlatılamadı. Sonra tekrar dene.
+set.advanced=Gelişmiş

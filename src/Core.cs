@@ -255,7 +255,7 @@ namespace Bridge
 
     public static class Sys
     {
-        public const string Version = "0.0.2";
+        public const string Version = "0.0.3";
         public const string AppId = "Creaps.Bridge";   // single-instance mutex, Run value name, installer AppId
         public const int SetupLevelNeeded = 4;  // bump when the elevated setup gains a step existing installs need
         // Wire identifiers shared with Kopru 3.5 (the app Bridge replaces). They stay Turkish-derived on purpose and must

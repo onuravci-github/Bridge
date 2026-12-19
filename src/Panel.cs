@@ -7,7 +7,7 @@ namespace Bridge
     /// <summary>Thin icon strip in the top-left corner during a stream (Ctrl+Shift+X by default).</summary>
     public class StreamPanel : Form
     {
-        readonly ToolTip tip = new ToolTip { InitialDelay = 250 };
+        readonly ToolTip tip = Theme.Tip();
         readonly Font icons = new Font("Segoe MDL2 Assets", 13f);
         readonly Font small = new Font("Segoe MDL2 Assets", 7f);
         bool menuOpen;
@@ -166,11 +166,7 @@ namespace Bridge
 
         ContextMenuStrip DarkMenu()
         {
-            var m = new ContextMenuStrip
-            {
-                ShowImageMargin = false, ShowCheckMargin = true, Font = Theme.F(9.5f),
-                BackColor = Theme.Card, ForeColor = Theme.Text, Renderer = new ToolStripProfessionalRenderer(new DarkMenuColors())
-            };
+            var m = new ModernMenu { ShowCheckMargin = true, Font = Theme.F(9.5f) };
             m.Opening += delegate { menuOpen = true; };
             m.Closed += delegate
             {
@@ -190,20 +186,6 @@ namespace Bridge
         {
             if (disposing) { tip.Dispose(); icons.Dispose(); small.Dispose(); }
             base.Dispose(disposing);
-        }
-
-        class DarkMenuColors : ProfessionalColorTable
-        {
-            public override Color ToolStripDropDownBackground { get { return Theme.Card; } }
-            public override Color MenuBorder { get { return Theme.Input; } }
-            public override Color MenuItemBorder { get { return Theme.Input; } }
-            public override Color MenuItemSelected { get { return Theme.Input; } }
-            public override Color ImageMarginGradientBegin { get { return Theme.Card; } }
-            public override Color ImageMarginGradientMiddle { get { return Theme.Card; } }
-            public override Color ImageMarginGradientEnd { get { return Theme.Card; } }
-            public override Color CheckBackground { get { return Theme.Accent; } }
-            public override Color CheckSelectedBackground { get { return Theme.Accent; } }
-            public override Color CheckPressedBackground { get { return Theme.Accent; } }
         }
     }
 

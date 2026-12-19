@@ -19,6 +19,7 @@ Bridge is the new name of **Kopru 3.5** and can connect to computers that still 
   <img src="docs/panel-en.png" width="420" alt="Panel during a stream">
   <img src="docs/stats-en.png" width="200" alt="Stream info">
   <img src="docs/notifications-en.png" width="300" alt="Notifications">
+  <img src="docs/menus-en.png" width="360" alt="Menus">
 </p>
 
 ## Features

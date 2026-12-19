@@ -119,7 +119,7 @@ namespace Bridge
             Controls.Add(header);
 
             // ---- tray
-            tray = new NotifyIcon { Icon = Theme.LoadIcon(SystemInformation.SmallIconSize.Width) ?? Theme.AppIcon ?? SystemIcons.Application, Text = "Bridge", Visible = !Sys.Offline, ContextMenuStrip = new ContextMenuStrip { ShowImageMargin = false, Font = Theme.F(10) } };
+            tray = new NotifyIcon { Icon = Theme.LoadIcon(SystemInformation.SmallIconSize.Width) ?? Theme.AppIcon ?? SystemIcons.Application, Text = "Bridge", Visible = !Sys.Offline, ContextMenuStrip = new ModernMenu() };
             tray.ContextMenuStrip.Opening += delegate { BuildTrayMenu(); };
             tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowFromTray(); };
 
@@ -383,7 +383,7 @@ namespace Bridge
             go.Width = Theme.P(104);
             var more = Theme.Btn("•••", false);
             more.Width = Theme.P(46);
-            var menu = new ContextMenuStrip { ShowImageMargin = false, Font = Theme.F(10) };
+            var menu = new ModernMenu();
             menu.Items.Add(c.Favorite ? Loc.T("card.unfav") : "★ " + Loc.T("card.fav"), null, delegate { c.Favorite = !c.Favorite; cfg.Save(); RebuildList(); Refresh2(); });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(Loc.T("card.full"), null, delegate { Connect(c, "fullscreen"); });
