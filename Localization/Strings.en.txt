@@ -1,0 +1,282 @@
+# Bridge - English texts. UTF-8, key=value, \n = new line, # = comment.
+# {0}, {1}... are filled in by the app. Keep the same keys in Strings.tr.txt.
+
+# ---- general
+app.name=Bridge
+app.version=Bridge version {0}
+
+# ---- password
+pw.short=The password must be at least 4 characters.
+pw.ascii=Use only English letters, digits and symbols in the password, no spaces or accented letters.
+pw.wrong=Wrong password.
+
+# ---- pairing
+err.nomoonlight=Moonlight wasn't found on this computer. Go to Settings and press Repair.
+pair.reaching=Reaching the computer...
+pair.unreachable=Couldn't reach the computer.\nIs it on, does it have Bridge (or Kopru), and are you both on the same network (or on Tailscale)?
+pair.forbidden=That computer doesn't allow pairing from this network.
+pair.connerror=Connection error: {0}
+pair.pairing=Pairing...
+pair.mlfail=Moonlight couldn't finish pairing (code {0}).
+pair.rejected=Pairing was rejected.
+pair.timeout=Pairing timed out. Try again.
+
+# ---- start
+start.framework=Bridge needs .NET Framework 4.7.2 or newer.\n\nInstall the latest Windows updates (or .NET Framework 4.8 from Microsoft) and start Bridge again.
+start.kopru=Kopru is running on this computer.\n\nBridge and Kopru use the same streaming service and can't run at the same time. Close Kopru first (right-click its icon next to the clock > Exit), then press Retry.
+
+# ---- main window
+main.checking=Checking...
+main.copy=Copy
+main.copied=Copied
+main.add=Add computer
+main.settings=Settings
+main.lock=Lock
+main.mycomputers=My computers
+main.empty=You haven't added a computer yet.\n\nInstall Bridge on your other computer too, then press "Add computer" here.\nTo connect both ways, add each computer on the other one.
+main.hint=Quit: {0}    Window: {1}    Mouse: {2}
+host.missing=This computer ({0}): setup incomplete
+host.on=This computer ({0}): open to connections
+host.off=This computer ({0}): closed to connections
+host.repair=Repair
+host.turnoff=Close
+host.turnon=Open
+host.nonet=No network connection
+host.address=Address: {0}
+host.remoteip={0} (from outside)
+date.today=today {0}
+date.yesterday=yesterday {0}
+date.format=yyyy-MM-dd HH:mm
+
+# ---- computer card
+card.last=Last connected: {0}
+card.connect=Connect
+card.fav=Add to favorites
+card.unfav=Remove from favorites
+card.full=Connect full screen
+card.window=Connect in a window
+card.sendfiles=Send files...
+card.sendfolder=Send folder...
+card.pairagain=Pair again
+card.remove=Remove
+card.remove.ask=Remove {0} from the list?
+connect.unreachable={0} can't be reached right now.\n\nIs that computer on, and is it "open to connections" in Bridge (or Kopru)?
+
+# ---- tray
+tray.connect=Connect: {0}
+tray.open=Open Bridge
+tray.exit=Exit
+tray.bg.title=Bridge is running in the background
+tray.bg.text=Open it from the icon next to the clock. To close it completely, right-click the icon > Exit.
+
+# ---- files (main window)
+send.pickfiles=Choose files to send to {0}
+send.pickfolder=Choose a folder to send to {0}
+recv.fail.title=Can't receive files
+recv.fail.text={0} needs Bridge (or Kopru 3.2 or newer) running, with Tailscale on both computers.
+recv.otherpc=The other computer
+drop.title=Connection lost
+drop.text=Reconnecting at a lower speed ({0} Mbps)...
+speaker.saved=Saved. Sound source: {0}
+speaker.auto.short=Automatic
+repair.done=Repair finished.
+uac.declined=Windows permission wasn't given.
+ts.title=Access from outside home
+ts.howto=Sign in on the page that opened (with your Google, Microsoft or other account).\n\nOn your other computer, sign in with the same account too: Bridge > Settings > Access from outside home. That computer then shows up with a 100.x.x.x address and you can connect from anywhere.
+
+# ---- setup steps (run with administrator rights)
+el.unknown=Unknown operation.
+el.nopw=The password couldn't be passed on. Try again.
+el.sunshine=Installing the streaming server (Sunshine)...
+el.sunshine.fail=Sunshine couldn't be installed. Check your internet connection and try again.
+el.moonlight=Installing the connecting app (Moonlight)...
+el.moonlight.fail=Moonlight couldn't be installed. Check your internet connection and try again.
+el.vigem=Installing controller support (ViGEmBus)...
+el.config=Applying settings...
+el.service=Starting the service...
+el.sound=Setting up sound...
+el.nosunshine=Sunshine wasn't found. Press Repair first.
+el.hoston=Opening to connections...
+el.hostoff=Closing to connections...
+el.tailscale=Installing access from outside (Tailscale)...
+el.tailscale.fail=Tailscale couldn't be installed.
+el.downloading=Downloading...
+el.noinstaller=The installer wasn't found.
+el.installing=Installing...
+
+# ---- picture quality (same order as the profiles)
+q.auto=Automatic: {0} 60 FPS (recommended)
+q.hq=High quality: {0} 60 FPS, high bitrate
+q.fps=High FPS: {0} {1} FPS
+q.fps.comp=High FPS: {0} {1} FPS (competitive games)
+q.fps30=Sharp 30: {0} 30 FPS, 2x bitrate per frame (sharper)
+q.smooth=Weak internet: 1080p 60 FPS
+
+# ---- first run
+setup.title=Bridge - Setup
+setup.welcome=Welcome to Bridge
+setup.intro=Choose a password for this computer. You'll be asked for it when you open Bridge and when you add this computer on another one.
+setup.pw=Password
+setup.pw2=Password (again)
+setup.uac=The parts it needs are installed in the background. Windows will ask once "Do you want to allow...?": say Yes.
+setup.go=Install and start
+setup.busy=Installing, this can take a few minutes...
+setup.mismatch=The passwords don't match.
+setup.uacno=Windows permission wasn't given. Setup needs it; try again.
+setup.fail=Setup couldn't finish. Try again.
+
+# ---- lock
+lock.prompt=Enter your password to continue
+lock.open=Open
+progress.title=Preparing Bridge
+progress.start=Starting...
+
+# ---- add computer
+add.intro=The computer you want to connect to needs Bridge (or Kopru) installed and running too.
+add.found=Computers found
+add.searching=Searching...
+add.address=Address (type it if it isn't in the list)
+add.pw=That computer's Bridge password
+add.go=Add
+add.none=None found on the network - you can type the address.
+add.needaddr=Type an address or pick one from the list.
+add.needpw=Type the password.
+add.error=Error: {0}
+
+# ---- settings
+btn.save=Save
+set.picture=Picture
+set.picture.hint=While connected you can also change it from the panel opened with {0}.
+set.mode=Display mode
+set.mode.full=Full screen
+set.mode.window=Window (resizable from its edges)
+set.mode.hint=While connected you switch with {0}.
+set.audio=Sound
+set.audio.here=Only here (the other computer stays silent)
+set.audio.both=On both computers
+set.gamemouse=Game mouse mode (the camera turns properly in FPS games)
+set.autostart=Start Bridge with Windows (in the background)
+set.tray=Keep running next to the clock when closed / minimized
+set.clip=Share copy-paste between both computers
+set.hotkeys=Change shortcuts
+set.speaker=This computer's sound source
+set.ts.install=Set up access from outside home (Tailscale)
+set.ts.open=Access from outside home: open Tailscale
+lang.restart=Restart Bridge now to switch the language?
+
+# ---- sound source
+speaker.title=Sound source
+speaker.intro=Where should the sound come from when someone connects to this computer? Automatic is usually enough. If you pick a virtual speaker (VB-CABLE, Steam), this computer stays silent and the sound only goes to the other side.
+speaker.list=Speakers on this computer
+speaker.auto=Automatic (recommended)
+speaker.hint=Automatic: a virtual speaker if there is one, otherwise this computer's active speaker. Now: {0}
+speaker.active=active speaker
+speaker.pick=Pick one from the list.
+
+# ---- change password
+pwc.title=Change password
+pwc.current=Current password
+pwc.new=New password
+pwc.new2=New password (again)
+pwc.go=Change
+pwc.wrong=The current password is wrong.
+pwc.mismatch=The new passwords don't match.
+pwc.fail=The password couldn't be changed.
+
+# ---- stream panel
+panel.tofull=Switch to full screen
+panel.towindow=Switch to a window
+panel.stats=Statistics (FPS, delay)
+panel.send=Send files
+panel.receive=Receive files (you pick them there, they come here)
+panel.quality=Picture quality
+panel.liftcap=Remove the speed limit (set when the connection dropped)
+panel.screen=Choose screen (if the other computer has more than one)
+panel.screen.old=The other side needs Bridge or Kopru 3.5 or newer running
+panel.screen.item=Screen {0}   {1}x{2}
+panel.audio.here=Sound: only here
+panel.audio.both=Sound: on both computers
+panel.audio.menu.here=Sound only here
+panel.audio.menu.both=Sound on both computers
+panel.quit=Disconnect
+
+# ---- stream info
+stats.measuring=Measuring...
+stats.good=Connection very good
+stats.ok=Connection fair
+stats.slow=Connection slow
+stats.delay=Delay:  {0}
+stats.data=Data in:  {0}
+stats.picture=Picture:  {0}
+stats.route=Route:  {0}
+route.home=Home network (direct)
+route.internet=Internet
+route.relay=Internet (relayed, may be slow)
+route.direct=Internet (direct)
+
+# ---- shortcuts
+hk.title=Shortcuts
+hk.intro=Click a box and press the key combination you want. They work while connected.
+hk.panel=Open the mini panel
+hk.quit=Leave the connection
+hk.fullscreen=Full screen / window
+hk.mouse=Release / capture the mouse
+hk.mousemode=Mouse mode (game / desktop)
+hk.stats=Show statistics
+hk.minimize=Minimize
+hk.press=Press the keys...
+hk.invalid=Choose a key together with Ctrl, Alt or Shift (or F1-F12 on its own).
+hk.dup=This combination is already in use.
+hk.reset=Back to defaults
+
+# ---- sending files
+files.nots=Sending files needs Tailscale on both computers.\n\nSet it up in Settings > "Access from outside home" (with the same account).
+files.notonts={0} doesn't show up on Tailscale.\n\nThat computer must also be signed in with the same account in Settings > "Access from outside home".
+files.zipping=Preparing {0} (zip)...
+files.nothing=No files found to send.
+files.failed=Couldn't send
+files.failed.detail=Couldn't send.\n\n{0}
+files.taildropoff=File sending is turned off in Tailscale.\n\nTurn on "Send Files" at https://login.tailscale.com/admin/settings/general
+files.offline={0} can't be reached right now. Is it on and connected to Tailscale?
+files.sending=Sending → {0}
+files.rate={0}/s
+files.left.min={0} min {1} s left
+files.left.sec={0} s left
+files.sent=Sent
+files.sent.info=In the Downloads folder on the other side.   {0} s
+
+# ---- notifications
+set.notify=Show notifications (connection, received files, clipboard)
+note.recv.one=Received from {0}
+note.recv.many={0} files received from {1}
+note.open=Open
+note.showfolder=Show in folder
+note.disc.title=Disconnected from {0}
+note.disc.text=The session lasted {0}.
+note.again=Connect again
+note.host.title=Remote session ended
+note.host.text=This computer was used from another computer for {0}.
+note.clip=Clipboard: text from {0}
+note.dur.short=less than a minute
+note.dur.min={0} min
+note.dur.hour={0} h {1} min
+
+# ---- Alt+Tab / Windows key (Moonlight's own capture setting)
+keys.fullscreen=There in full screen, here in a window (recommended)
+keys.always=Always there (the other computer)
+keys.never=Always here (this computer)
+set.keys=Alt+Tab and the Windows key go
+set.keys.hint=While the mouse is released ({0}) they always stay on this computer. Changing it from the panel reopens the stream.
+
+# ---- updates
+upd.check=Check for updates
+upd.auto=Check for updates automatically
+upd.checking=Checking...
+upd.uptodate=You're up to date (Bridge {0}).
+upd.failed=Couldn't check for updates. Try again later.
+upd.ready={0} {1} is ready
+upd.nonotes=A new version is available.
+upd.update=Update
+upd.later=Later
+upd.skip=Skip this version
+upd.launchfail=The update couldn't be started. Try again later.

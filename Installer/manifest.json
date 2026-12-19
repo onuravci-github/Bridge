@@ -1,0 +1,29 @@
+// Creaps Installer manifest for Bridge (see CreapsInstaller\docs\INTEGRATION.md). Paths are relative to this file.
+// Kopru.exe is the legacy process name of Bridge's predecessor (Kopru 3.5): both use the same Sunshine service and
+// port, so the installer warns while it runs and never closes it.
+{
+  "id": "Creaps.Bridge",
+  "name": "Bridge",
+  "version": "0.0.1",
+  "exe": "Bridge.exe",
+  "description": {
+    "en": "Use your other Windows PC as if you were sitting at it.",
+    "tr": "Diğer Windows bilgisayarını başındaymış gibi kullan."
+  },
+  "icon": "../src/app.ico",
+  "runtime": "netfx472",
+  "source": "../Dist/publish",
+  "quitArgs": "--quit",
+  "conflicts": [
+    {
+      "process": "Kopru.exe",
+      "message": {
+        "en": "Kopru is running. Bridge replaces it and uses the same streaming service: close Kopru before you start Bridge. Your Kopru settings carry over.",
+        "tr": "Köprü açık. Bridge onun yerini alır ve aynı yayın hizmetini kullanır: Bridge'i açmadan önce Köprü'yü kapat. Köprü ayarların Bridge'e geçer."
+      }
+    }
+  ],
+  "runValues": [ "Creaps.Bridge" ],
+  "updateRepo": "onuravci-github/Bridge",
+  "dataFolders": [ "%LOCALAPPDATA%\\Creaps\\Bridge" ]
+}

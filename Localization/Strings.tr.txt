@@ -1,0 +1,282 @@
+# Bridge - Türkçe metinler. UTF-8, anahtar=değer, \n = yeni satır, # = yorum.
+# {0}, {1}... uygulama doldurur. Anahtarlar Strings.en.txt ile aynı olmalı.
+
+# ---- genel
+app.name=Bridge
+app.version=Bridge sürüm {0}
+
+# ---- şifre
+pw.short=Şifre en az 4 karakter olmalı.
+pw.ascii=Şifrede boşluk ve Türkçe karakter (ş, ğ, ı, ö, ü, ç) kullanma.
+pw.wrong=Şifre yanlış.
+
+# ---- eşleştirme
+err.nomoonlight=Bu bilgisayarda Moonlight bulunamadı. Ayarlar > Onar'a bas.
+pair.reaching=Bilgisayara ulaşılıyor...
+pair.unreachable=Bilgisayara ulaşılamadı.\nO bilgisayar açık mı, Bridge (veya Köprü) kurulu mu, ikiniz aynı ağda (veya Tailscale'de) mısınız?
+pair.forbidden=O bilgisayar bu ağdan gelen eşleştirmeye izin vermiyor.
+pair.connerror=Bağlantı hatası: {0}
+pair.pairing=Eşleştiriliyor...
+pair.mlfail=Moonlight eşleştirmeyi tamamlayamadı (kod {0}).
+pair.rejected=Eşleştirme reddedildi.
+pair.timeout=Eşleştirme zaman aşımına uğradı. Tekrar dene.
+
+# ---- açılış
+start.framework=Bridge için .NET Framework 4.7.2 veya üstü gerekiyor.\n\nWindows güncellemelerini (ya da Microsoft'tan .NET Framework 4.8'i) kurup Bridge'i yeniden aç.
+start.kopru=Bu bilgisayarda Köprü açık.\n\nBridge ve Köprü aynı yayın hizmetini kullanıyor, aynı anda çalışamaz. Önce Köprü'yü kapatın (saatin yanındaki simgesine sağ tık > Çıkış), sonra Yeniden Dene'ye basın.
+
+# ---- ana pencere
+main.checking=Kontrol ediliyor...
+main.copy=Kopyala
+main.copied=Kopyalandı
+main.add=Bilgisayar ekle
+main.settings=Ayarlar
+main.lock=Kilitle
+main.mycomputers=Bilgisayarlarım
+main.empty=Henüz bilgisayar eklemedin.\n\nDiğer bilgisayarına da Bridge'i kur, sonra burada "Bilgisayar ekle"ye bas.\nKarşılıklı bağlanmak için her iki bilgisayarda da diğerini ekle.
+main.hint=Çık: {0}    Pencere: {1}    Mouse: {2}
+host.missing=Bu bilgisayar ({0}): kurulum eksik
+host.on=Bu bilgisayar ({0}): bağlantılara açık
+host.off=Bu bilgisayar ({0}): bağlantılara kapalı
+host.repair=Onar
+host.turnoff=Kapat
+host.turnon=Aç
+host.nonet=Ağ bağlantısı yok
+host.address=Adres: {0}
+host.remoteip={0} (dışarıdan)
+date.today=bugün {0}
+date.yesterday=dün {0}
+date.format=dd.MM.yyyy HH:mm
+
+# ---- bilgisayar kartı
+card.last=Son bağlantı: {0}
+card.connect=Bağlan
+card.fav=Favorilere ekle
+card.unfav=Favorilerden çıkar
+card.full=Tam ekran bağlan
+card.window=Pencerede bağlan
+card.sendfiles=Dosya gönder...
+card.sendfolder=Klasör gönder...
+card.pairagain=Yeniden eşleştir
+card.remove=Kaldır
+card.remove.ask={0} listeden kaldırılsın mı?
+connect.unreachable={0} şu an ulaşılamıyor.\n\nO bilgisayar açık mı ve Bridge'de (veya Köprü'de) "bağlantılara açık" mı?
+
+# ---- tepsi
+tray.connect=Bağlan: {0}
+tray.open=Bridge'i aç
+tray.exit=Çıkış
+tray.bg.title=Bridge arka planda çalışıyor
+tray.bg.text=Saatin yanındaki simgeden açabilirsin. Tamamen kapatmak için simgeye sağ tıkla > Çıkış.
+
+# ---- dosyalar (ana pencere)
+send.pickfiles={0} bilgisayarına gönderilecek dosyaları seç
+send.pickfolder={0} bilgisayarına gönderilecek klasörü seç
+recv.fail.title=Dosya alınamıyor
+recv.fail.text={0} tarafında Bridge (veya Köprü 3.2 ya da üstü) açık olmalı (ikisinde de Tailscale ile).
+recv.otherpc=Karşı bilgisayar
+drop.title=Bağlantı koptu
+drop.text=Daha düşük hızla ({0} Mbps) yeniden bağlanılıyor...
+speaker.saved=Kaydedildi. Ses kaynağı: {0}
+speaker.auto.short=Otomatik
+repair.done=Onarım tamamlandı.
+uac.declined=Windows izni verilmedi.
+ts.title=Ev dışından erişim
+ts.howto=Açılan sayfadan (Google, Microsoft vb. hesabınla) giriş yap.\n\nDiğer bilgisayarında da Bridge > Ayarlar > Ev dışından erişim ile aynı hesapla giriş yap. Sonra o bilgisayar listede 100.x.x.x adresiyle görünür; her yerden bağlanabilirsin.
+
+# ---- kurulum adımları (yönetici izniyle)
+el.unknown=Bilinmeyen işlem.
+el.nopw=Şifre aktarılamadı, tekrar dene.
+el.sunshine=Yayın sunucusu kuruluyor (Sunshine)...
+el.sunshine.fail=Sunshine kurulamadı. İnternet bağlantını kontrol edip tekrar dene.
+el.moonlight=Bağlanma uygulaması kuruluyor (Moonlight)...
+el.moonlight.fail=Moonlight kurulamadı. İnternet bağlantını kontrol edip tekrar dene.
+el.vigem=Kol desteği kuruluyor (ViGEmBus)...
+el.config=Ayarlar yapılıyor...
+el.service=Servis başlatılıyor...
+el.sound=Ses ayarlanıyor...
+el.nosunshine=Sunshine bulunamadı. Önce Onar'a bas.
+el.hoston=Bağlantılara açılıyor...
+el.hostoff=Bağlantılara kapatılıyor...
+el.tailscale=Dışarıdan erişim kuruluyor (Tailscale)...
+el.tailscale.fail=Tailscale kurulamadı.
+el.downloading=İndiriliyor...
+el.noinstaller=Kurulum dosyası bulunamadı.
+el.installing=Kuruluyor...
+
+# ---- görüntü kalitesi (profillerle aynı sıra)
+q.auto=Otomatik: {0} 60 FPS (önerilen)
+q.hq=Yüksek kalite: {0} 60 FPS, yüksek bitrate
+q.fps=Yüksek FPS: {0} {1} FPS
+q.fps.comp=Yüksek FPS: {0} {1} FPS (rekabetçi oyunlar)
+q.fps30=Net 30: {0} 30 FPS, kare başına 2 kat bitrate (daha net)
+q.smooth=Zayıf internet: 1080p 60 FPS
+
+# ---- ilk açılış
+setup.title=Bridge - Kurulum
+setup.welcome=Bridge'e hoş geldin
+setup.intro=Bu bilgisayar için bir şifre belirle. Bridge'i açarken ve başka bilgisayarını buna eklerken bu şifre sorulacak.
+setup.pw=Şifre
+setup.pw2=Şifre (tekrar)
+setup.uac=Gerekli parçalar arka planda kurulacak. Windows bir kez "izin verilsin mi?" diye soracak, Evet de.
+setup.go=Kur ve başla
+setup.busy=Kuruluyor, birkaç dakika sürebilir...
+setup.mismatch=Şifreler aynı değil.
+setup.uacno=Windows izni verilmedi. Kurulum için izin gerekiyor, tekrar dene.
+setup.fail=Kurulum tamamlanamadı. Tekrar dene.
+
+# ---- kilit
+lock.prompt=Devam etmek için şifreni gir
+lock.open=Aç
+progress.title=Bridge hazırlanıyor
+progress.start=Başlıyor...
+
+# ---- bilgisayar ekle
+add.intro=Bağlanmak istediğin bilgisayarda da Bridge (veya Köprü) kurulu ve açık olmalı.
+add.found=Bulunan bilgisayarlar
+add.searching=Aranıyor...
+add.address=Adres (listede yoksa elle yaz)
+add.pw=O bilgisayarın Bridge şifresi
+add.go=Ekle
+add.none=Ağda bulunamadı - adresi elle yazabilirsin.
+add.needaddr=Adres yaz veya listeden seç.
+add.needpw=Şifreyi yaz.
+add.error=Hata: {0}
+
+# ---- ayarlar
+btn.save=Kaydet
+set.picture=Görüntü
+set.picture.hint=Bağlıyken {0} ile açılan panelden de değiştirebilirsin.
+set.mode=Görüntü modu
+set.mode.full=Tam ekran
+set.mode.window=Pencere (kenarlarından büyütülüp küçültülebilir)
+set.mode.hint=Bağlıyken {0} ile geçiş yaparsın.
+set.audio=Ses
+set.audio.here=Sadece bende (karşı bilgisayar sessiz)
+set.audio.both=İki bilgisayarda da
+set.gamemouse=Oyun modu mouse (FPS oyunlarında kamera düzgün döner)
+set.autostart=Windows açılınca Bridge'i başlat (arka planda)
+set.tray=Kapatınca / küçültünce saatin yanında çalışsın
+set.clip=Kopyala-yapıştır iki bilgisayarda ortak olsun
+set.hotkeys=Kısayolları değiştir
+set.speaker=Bu bilgisayarın ses kaynağı
+set.ts.install=Ev dışından erişimi kur (Tailscale)
+set.ts.open=Ev dışından erişim: Tailscale'i aç
+lang.restart=Dilin değişmesi için Bridge şimdi yeniden başlatılsın mı?
+
+# ---- ses kaynağı
+speaker.title=Ses kaynağı
+speaker.intro=Bu bilgisayara bağlanıldığında ses nereden alınsın? Genelde Otomatik yeterli. Sanal hoparlör (VB-CABLE, Steam) seçersen bu bilgisayar sessiz kalır, ses sadece karşıya gider.
+speaker.list=Bu bilgisayardaki hoparlörler
+speaker.auto=Otomatik (önerilen)
+speaker.hint=Otomatik: varsa sanal hoparlör, yoksa bu bilgisayarın açık hoparlörü kullanılır. Şu an: {0}
+speaker.active=açık hoparlör
+speaker.pick=Listeden birini seç.
+
+# ---- şifre değiştir
+pwc.title=Şifreyi değiştir
+pwc.current=Mevcut şifre
+pwc.new=Yeni şifre
+pwc.new2=Yeni şifre (tekrar)
+pwc.go=Değiştir
+pwc.wrong=Mevcut şifre yanlış.
+pwc.mismatch=Yeni şifreler aynı değil.
+pwc.fail=Şifre değiştirilemedi.
+
+# ---- yayın paneli
+panel.tofull=Tam ekrana geç
+panel.towindow=Pencereye geç
+panel.stats=İstatistikler (FPS, gecikme)
+panel.send=Dosya gönder
+panel.receive=Dosya al (karşıda seçersin, buraya gelir)
+panel.quality=Görüntü kalitesi
+panel.liftcap=Hız sınırını kaldır (bağlantı kopunca konmuştu)
+panel.screen=Ekran seç (karşı bilgisayarda birden fazla ekran varsa)
+panel.screen.old=Karşıda Bridge veya Köprü 3.5 ya da üstü açık olmalı
+panel.screen.item=Ekran {0}   {1}x{2}
+panel.audio.here=Ses: sadece bende
+panel.audio.both=Ses: iki bilgisayarda da
+panel.audio.menu.here=Ses sadece bende
+panel.audio.menu.both=Ses iki bilgisayarda da
+panel.quit=Bağlantıyı kes
+
+# ---- yayın bilgisi
+stats.measuring=Ölçülüyor...
+stats.good=Bağlantı çok iyi
+stats.ok=Bağlantı idare eder
+stats.slow=Bağlantı yavaş
+stats.delay=Gecikme:  {0}
+stats.data=Gelen veri:  {0}
+stats.picture=Görüntü:  {0}
+stats.route=Yol:  {0}
+route.home=Ev ağı (doğrudan)
+route.internet=İnternet
+route.relay=İnternet (aktarma, yavaş olabilir)
+route.direct=İnternet (doğrudan)
+
+# ---- kısayollar
+hk.title=Kısayollar
+hk.intro=Kutuya tıkla ve istediğin tuş kombinasyonuna bas. Bağlıyken çalışır.
+hk.panel=Mini paneli aç
+hk.quit=Bağlantıdan çık
+hk.fullscreen=Tam ekran / pencere
+hk.mouse=Mouse'u bırak / yakala
+hk.mousemode=Mouse modu (oyun / masaüstü)
+hk.stats=İstatistikleri göster
+hk.minimize=Küçült
+hk.press=Tuşlara bas...
+hk.invalid=Ctrl, Alt veya Shift ile birlikte bir tuş seç (ya da tek başına F1-F12).
+hk.dup=Bu kombinasyon zaten kullanılıyor.
+hk.reset=Varsayılana dön
+
+# ---- dosya gönderme
+files.nots=Dosya göndermek için iki bilgisayarda da Tailscale lazım.\n\nAyarlar > "Ev dışından erişim" ile kur (aynı hesapla).
+files.notonts={0} Tailscale'de görünmüyor.\n\nO bilgisayarda da Ayarlar > "Ev dışından erişim" ile aynı hesapla giriş yapılmış olmalı.
+files.zipping={0} hazırlanıyor (zip)...
+files.nothing=Gönderilecek dosya bulunamadı.
+files.failed=Gönderilemedi
+files.failed.detail=Gönderilemedi.\n\n{0}
+files.taildropoff=Tailscale'de dosya gönderme kapalı.\n\nhttps://login.tailscale.com/admin/settings/general sayfasında "Send Files" seçeneğini aç.
+files.offline={0} şu an ulaşılamıyor. Açık ve Tailscale'e bağlı mı?
+files.sending=Gönderiliyor → {0}
+files.rate={0}/sn
+files.left.min={0} dk {1} sn kaldı
+files.left.sec={0} sn kaldı
+files.sent=Gönderildi
+files.sent.info=Karşıda İndirilenler klasöründe.   {0} sn
+
+# ---- bildirimler
+set.notify=Bildirimleri göster (bağlantı, gelen dosyalar, pano)
+note.recv.one={0} bilgisayarından dosya geldi
+note.recv.many={1} bilgisayarından {0} dosya geldi
+note.open=Aç
+note.showfolder=Klasörde göster
+note.disc.title={0} ile bağlantı kesildi
+note.disc.text=Oturum {0} sürdü.
+note.again=Yeniden bağlan
+note.host.title=Uzak oturum bitti
+note.host.text=Bu bilgisayar {0} boyunca başka bir bilgisayardan kullanıldı.
+note.clip=Pano: {0} bilgisayarından metin
+note.dur.short=bir dakikadan kısa
+note.dur.min={0} dk
+note.dur.hour={0} sa {1} dk
+
+# ---- Alt+Tab / Windows tuşu (Moonlight'ın kendi yakalama ayarı)
+keys.fullscreen=Tam ekranda karşıya, pencerede bana (önerilen)
+keys.always=Her zaman karşıya
+keys.never=Her zaman bende
+set.keys=Alt+Tab ve Windows tuşu nereye gitsin
+set.keys.hint=Mouse bırakılmışken ({0}) her zaman bu bilgisayarda kalır. Panelden değiştirince yayın yeniden açılır.
+
+# ---- güncellemeler
+upd.check=Güncellemeleri denetle
+upd.auto=Güncellemeleri kendiliğinden denetle
+upd.checking=Denetleniyor...
+upd.uptodate=Güncelsin (Bridge {0}).
+upd.failed=Güncellemeler denetlenemedi. Sonra tekrar dene.
+upd.ready={0} {1} hazır
+upd.nonotes=Yeni bir sürüm var.
+upd.update=Güncelle
+upd.later=Sonra
+upd.skip=Bu sürümü atla
+upd.launchfail=Güncelleme başlatılamadı. Sonra tekrar dene.

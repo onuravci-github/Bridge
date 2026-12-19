@@ -1,0 +1,13 @@
+Bridge
+Copyright © 2026 Onur AVCI. All rights reserved.
+
+This software and its source code are the property of Onur AVCI (Creaps).
+No license is granted to copy, modify, distribute, sublicense or sell it,
+in whole or in part, without prior written permission from the author.
+You may view the source code on GitHub. If you would like to use any part
+of it, please ask for permission first by opening an issue on the GitHub
+repository.
+
+Third-party software that Bridge downloads and installs on request
+(Sunshine, Moonlight, Tailscale, ViGEmBus) is not part of Bridge and is
+covered by its own license.
