@@ -61,6 +61,8 @@ card.pairagain=Yeniden eşleştir
 card.remove=Kaldır
 card.remove.ask={0} listeden kaldırılsın mı?
 connect.unreachable={0} şu an ulaşılamıyor.\n\nO bilgisayar açık mı ve Bridge'de (veya Köprü'de) "bağlantılara açık" mı?
+connect.busy={0} bilgisayarına bağlanılıyor...
+connect.busy.text=Görüntü başlatılıyor, birkaç saniye sürebilir.
 
 # ---- tepsi
 tray.connect=Bağlan: {0}
@@ -265,6 +267,8 @@ note.dur.hour={0} sa {1} dk
 keys.fullscreen=Tam ekranda karşıya, pencerede bana (önerilen)
 keys.always=Her zaman karşıya
 keys.never=Her zaman bende
+keys.alttab=Alt+Tab karşıda, Windows tuşu bende
+keys.winthere=Windows tuşu karşıda, Alt+Tab bende
 set.keys=Alt+Tab, Windows tuşu
 set.keys.hint=Mouse bırakılmışken ({0}) her zaman bu bilgisayarda kalır. Panelden değiştirince yayın yeniden açılır.
 

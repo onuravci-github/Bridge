@@ -550,10 +550,42 @@ namespace Bridge
         }
 
         // ---------------- actions
+        NoteWindow connectingNote;
+        System.Windows.Forms.Timer connectingWatch;
+
+        /// <summary>A "Connecting to X..." note from the click until the stream window shows (or it fails).</summary>
+        void ShowConnecting(Computer c)
+        {
+            HideConnecting();
+            try { connectingNote = NoteWindow.Open(new Note { Kind = NoteKind.Info, Title = Loc.F("connect.busy", c.Name), Text = Loc.T("connect.busy.text"), Seconds = 40 }); }
+            catch (Exception ex) { Log.Write("connecting note: " + ex.Message); }
+        }
+
+        void HideConnecting()
+        {
+            if (connectingWatch != null) { connectingWatch.Stop(); connectingWatch.Dispose(); connectingWatch = null; }
+            if (connectingNote != null) { try { connectingNote.Dismiss(); } catch { } connectingNote = null; }
+        }
+
+        /// <summary>Keeps the note until Moonlight's window is up (or it quit / 40 s passed).</summary>
+        void HideConnectingWhenShown(Process p)
+        {
+            if (p == null) { HideConnecting(); return; }
+            var since = DateTime.Now;
+            connectingWatch = new System.Windows.Forms.Timer { Interval = 300 };
+            connectingWatch.Tick += delegate
+            {
+                bool gone; try { gone = p.HasExited; } catch { gone = true; }
+                if (gone || MoonlightWindow() != IntPtr.Zero || (DateTime.Now - since).TotalSeconds > 40) HideConnecting();
+            };
+            connectingWatch.Start();
+        }
+
         void Connect(Computer c, string displayMode = null)
         {
             if (locked) { ShowFromTray(); return; }
             Cursor = Cursors.WaitCursor;
+            ShowConnecting(c);
             bool skipCheck = reconnecting;  // it was just streaming; don't spend up to 2 s checking again
             bool remote = !Sys.IsLocalAddress(c.Address);
             Tuple<DateTime, int> known;
@@ -574,6 +606,7 @@ namespace Bridge
                 if (remote && cachedSpeed < 0 && speed > 0) { speeds[c] = Tuple.Create(DateTime.Now, speed); Log.Write("line speed to here: " + speed + " kbps"); }
                 if (!t.Result.Item1)
                 {
+                    HideConnecting();
                     if (!Visible) ShowFromTray();
                     MessageBox.Show(this, Loc.F("connect.unreachable", c.Name), "Bridge", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
@@ -590,7 +623,7 @@ namespace Bridge
                 var err = Sys.Stream(c.Address, cfg, displayMode, cap, out p, out used);
                 streamKbps = used;
                 var started = DateTime.Now;
-                if (err != null) { MessageBox.Show(this, err, "Bridge", MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
+                if (err != null) { HideConnecting(); MessageBox.Show(this, err, "Bridge", MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
                 c.LastUsed = DateTime.Now.ToString("o");
                 cfg.Save();
                 RebuildList();
@@ -598,6 +631,7 @@ namespace Bridge
                 reconnecting = false;
                 bool sameClipPeer = current == c && clipIp != null;
                 current = c; currentMode = Sys.LaunchMode(displayMode, cfg); streamProc = p;
+                HideConnectingWhenShown(p);
                 fitted = false;
                 WatchWindowMode(currentMode == "windowed");
                 if (!sameClipPeer) ResolveClip(c);

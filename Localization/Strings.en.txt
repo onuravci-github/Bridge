@@ -61,6 +61,8 @@ card.pairagain=Pair again
 card.remove=Remove
 card.remove.ask=Remove {0} from the list?
 connect.unreachable={0} can't be reached right now.\n\nIs that computer on, and is it "open to connections" in Bridge (or Kopru)?
+connect.busy=Connecting to {0}...
+connect.busy.text=Starting the picture, this can take a few seconds.
 
 # ---- tray
 tray.connect=Connect: {0}
@@ -265,6 +267,8 @@ note.dur.hour={0} h {1} min
 keys.fullscreen=There in full screen, here in a window (recommended)
 keys.always=Always there (the other computer)
 keys.never=Always here (this computer)
+keys.alttab=Alt+Tab there, Windows key here
+keys.winthere=Windows key there, Alt+Tab here
 set.keys=Alt+Tab, Windows key
 set.keys.hint=While the mouse is released ({0}) they always stay on this computer. Changing it from the panel reopens the stream.
 
