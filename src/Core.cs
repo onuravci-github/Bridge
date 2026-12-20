@@ -58,12 +58,22 @@ namespace Bridge
         public int SetupLevel { get; set; }      // last one-time host setup this PC completed
         // Where Alt+Tab and the Windows key go. Moonlight decides it itself (--capture-system-keys), so it is consistent:
         // fullscreen = the other PC in fullscreen, this PC in a window | always = the other PC | never = this PC.
+        // alttab = Alt+Tab to the other PC, Windows key here | winthere = the Windows key to the other PC, Alt+Tab here.
+        // Moonlight can't split the two, so for those it runs with "always" and Bridge's keyboard hook keeps the
+        // other key on this PC (KeyRouter.LocalWin / LocalAltTab).
         // While the mouse is released (Ctrl+Alt+Shift+Z) they always stay on this PC.
         public string SystemKeys { get; set; }
-        public static readonly string[] SystemKeyModes = { "fullscreen", "always", "never" };
+        public static readonly string[] SystemKeyModes = { "fullscreen", "always", "never", "alttab", "winthere" };
         public static string[] SystemKeyNames
         {
-            get { return new[] { Loc.T("keys.fullscreen"), Loc.T("keys.always"), Loc.T("keys.never") }; }
+            get { return new[] { Loc.T("keys.fullscreen"), Loc.T("keys.always"), Loc.T("keys.never"), Loc.T("keys.alttab"), Loc.T("keys.winthere") }; }
+        }
+
+        /// <summary>The value Moonlight gets for --capture-system-keys.</summary>
+        public static string MoonlightKeys(string mode)
+        {
+            if (mode == "alttab" || mode == "winthere") return "always";
+            return Array.IndexOf(SystemKeyModes, mode) >= 0 ? mode : "fullscreen";
         }
         // Kopru 3.5's older per-mode choice: only read once, to carry the user's choice over (see Load).
         public string WindowKeys { get; set; }
@@ -78,6 +88,7 @@ namespace Bridge
             bool windowThere = windowKeys == "remote";
             if (fullThere && windowThere) return "always";
             if (!fullThere && windowKeys == "local") return "never";
+            if (fullKeys == windowKeys && (fullKeys == "alttab" || fullKeys == "winthere")) return fullKeys;
             return "fullscreen";
         }
         public bool KeepInTray { get; set; }
@@ -814,7 +825,7 @@ namespace Bridge
         /// <summary>Moonlight's command line for a stream (without the bitrate).</summary>
         public static List<string> StreamArgs(string host, bool windowed, int w, int h, int hz, AppConfig cfg)
         {
-            var keys = Array.IndexOf(AppConfig.SystemKeyModes, cfg.SystemKeys) >= 0 ? cfg.SystemKeys : "fullscreen";
+            var keys = AppConfig.MoonlightKeys(cfg.SystemKeys);
             return new List<string>
             {
                 "stream", Quote(host), Quote("Desktop"),
@@ -822,7 +833,8 @@ namespace Bridge
                 // "borderless" looks the same as fullscreen but lets Bridge's panel and Alt+Tab sit on top of it;
                 // for Moonlight it still counts as fullscreen (SDL_WINDOW_FULLSCREEN_DESKTOP)
                 "--display-mode", windowed ? "windowed" : "borderless",
-                // Alt+Tab / Windows key: Moonlight alone decides, from the window mode (never toggled by Bridge)
+                // Alt+Tab / Windows key: Moonlight decides, from the window mode (never toggled by Bridge);
+                // for the split choices it takes both and Bridge's hook keeps one of them here
                 "--capture-system-keys", keys,
                 cfg.GameMouse ? "--no-absolute-mouse" : "--absolute-mouse",
                 cfg.AudioOnHost ? "--audio-on-host" : "--no-audio-on-host",

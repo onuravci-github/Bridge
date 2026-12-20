@@ -120,15 +120,36 @@ namespace Bridge
                 if (!m.ContainsKey(k)) m[k] = "send:" + a[2];
             }
             map = m;
+            LocalWin = cfg.SystemKeys == "alttab";
+            LocalAltTab = cfg.SystemKeys == "winthere";
         }
 
-        public void Reset() { down.Clear(); swallowed.Clear(); }
+        public void Reset() { down.Clear(); swallowed.Clear(); winDown = false; winUsed = false; }
 
+        /// <summary>"alttab" setting: Moonlight takes both keys, the Windows key is kept on this PC here.</summary>
+        public bool LocalWin { get; private set; }
+        /// <summary>"winthere" setting: Moonlight takes both keys, Alt+Tab is kept on this PC here.</summary>
+        public bool LocalAltTab { get; private set; }
+        bool winDown, winUsed;
+
+        /// <summary>
+        /// Extra actions for the split settings: "start" (the Windows key alone: open this PC's Start),
+        /// "win:N" (Windows key + the key combo N, a Keys value with Ctrl/Alt/Shift: run it on this PC),
+        /// "alttab" / "alttab:back" (this PC's task switcher, Alt is still held by the user).
+        /// </summary>
         public Result Feed(int vk, bool up, bool injected, long nowMs)
         {
             var r = new Result();
             if (injected) return r;                       // Bridge's own presses for Moonlight
-            if (vk == 0x5B || vk == 0x5C) return r;       // Windows key: Moonlight's capture setting decides
+            if (vk == 0x5B || vk == 0x5C)                 // Windows key: Moonlight's capture setting decides...
+            {
+                if (!LocalWin) return r;
+                r.Swallow = true;                         // ...except "Windows key here": Moonlight never sees it
+                if (!up) { if (!winDown) { winDown = true; winUsed = false; } return r; }
+                if (winDown && !winUsed) r.Action = "start";
+                winDown = false;
+                return r;
+            }
             if (up)
             {
                 down.Remove(vk);
@@ -137,13 +158,30 @@ namespace Bridge
             }
             bool first = !down.ContainsKey(vk);
             down[vk] = nowMs;
-            if (swallowed.Contains(vk)) { r.Swallow = true; return r; }   // auto-repeat of a key we took
-            if (!first || Hotkeys.IsModifier((Keys)vk)) return r;
+            if (swallowed.Contains(vk) && !(LocalAltTab && vk == 0x09)) { r.Swallow = true; return r; }   // auto-repeat of a key we took
+            if (!first && !(LocalAltTab && vk == 0x09)) return r;
+            if (Hotkeys.IsModifier((Keys)vk)) return r;
             foreach (var old in down.Where(kv => kv.Key != vk && nowMs - kv.Value > ModifierTimeoutMs).Select(kv => kv.Key).ToList()) down.Remove(old);
             var combo = (Keys)vk;
             if (Has(0x11, 0xA2, 0xA3)) combo |= Keys.Control;
             if (Has(0x12, 0xA4, 0xA5)) combo |= Keys.Alt;
             if (Has(0x10, 0xA0, 0xA1)) combo |= Keys.Shift;
+            if (LocalWin && winDown)                      // Windows key + something: all of it on this PC
+            {
+                winUsed = true;
+                swallowed.Add(vk);
+                r.Swallow = true;
+                if (first) r.Action = "win:" + (int)combo;
+                return r;
+            }
+            if (LocalAltTab && vk == 0x09 && (combo & Keys.Alt) != 0 && (combo & Keys.Control) == 0)
+            {
+                swallowed.Add(vk);                        // every Tab (also auto-repeat) moves this PC's switcher on
+                r.Swallow = true;
+                r.Action = (combo & Keys.Shift) != 0 ? "alttab:back" : "alttab";
+                return r;
+            }
+            if (!first) return r;
             string action;
             if (!map.TryGetValue(combo, out action)) return r;
             swallowed.Add(vk);
@@ -169,6 +207,7 @@ namespace Bridge
         readonly Stopwatch clock = Stopwatch.StartNew();
         public readonly KeyRouter Router = new KeyRouter();
         IntPtr hook;
+        IntPtr frontWindow;   // the Moonlight window while it is in front
         bool wasFront;
 
         public HotkeyEngine(AppConfig cfg, Control ui, Action<string> own)
@@ -188,6 +227,7 @@ namespace Bridge
             if (MoonlightInFront())
             {
                 if (!wasFront) { wasFront = true; Router.Reset(); own("front"); }
+                frontWindow = GetForegroundWindow();
                 Unhook();   // re-install so ours stays ahead of Moonlight's hook, which SDL re-adds on focus and grab changes
                 hook = SetWindowsHookEx(WH_KEYBOARD_LL, proc, GetModuleHandle(null), 0);
                 if (hook == IntPtr.Zero) Log.Write("hook failed: " + Marshal.GetLastWin32Error());
@@ -213,11 +253,16 @@ namespace Bridge
                 {
                     var k = (KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(KBDLLHOOKSTRUCT));
                     int msg = wParam.ToInt32();
+                    // after a local Alt+Tab / Windows key Moonlight is no longer in front: until the next tick unhooks
+                    // us, everything belongs to this PC already
+                    if ((Router.LocalWin || Router.LocalAltTab) && GetForegroundWindow() != frontWindow)
+                        return CallNextHookEx(hook, nCode, wParam, lParam);
                     var r = Router.Feed((int)k.vkCode, msg == WM_KEYUP || msg == WM_SYSKEYUP, (k.flags & LLKHF_INJECTED) != 0, clock.ElapsedMilliseconds);
                     if (r.Action != null)
                     {
                         var act = r.Action;
                         if (act.StartsWith("send:")) { var letter = act[5]; ui.BeginInvoke((Action)(() => Send(letter))); }
+                        else if (act == "start" || act.StartsWith("win:") || act.StartsWith("alttab")) ui.BeginInvoke((Action)(() => Local(act)));
                         else ui.BeginInvoke((Action)(() => own(act)));
                     }
                     if (r.Swallow) return (IntPtr)1;
@@ -270,6 +315,87 @@ namespace Bridge
             };
         }
 
+        /// <summary>
+        /// Runs a key the split settings keep on this PC. Moonlight's grab (SDL's own hook) would take any key Bridge
+        /// presses while its window is in front, so this PC's taskbar is brought to the front first; Moonlight then lets
+        /// go of the keyboard and the keys reach Windows.
+        /// </summary>
+        void Local(string act)
+        {
+            try
+            {
+                var tray = FindWindow("Shell_TrayWnd", null);
+                if (act == "start")
+                {
+                    // opens Start without any key press (Moonlight can't take it)
+                    PostMessage(tray, WM_SYSCOMMAND, (IntPtr)SC_TASKLIST, IntPtr.Zero);
+                    return;
+                }
+                if (act.StartsWith("win:"))
+                {
+                    var combo = (Keys)int.Parse(act.Substring(4));
+                    if ((combo & Keys.KeyCode) == Keys.L && (combo & (Keys.Control | Keys.Alt | Keys.Shift)) == 0)
+                    {
+                        LockWorkStation();   // Windows+L can't be pressed by a program
+                        return;
+                    }
+                    ToFront(tray);
+                    Later(() => SendKeys(WinCombo(combo)));
+                    return;
+                }
+                // Alt+Tab: the user still holds Alt, so a Tab on this PC opens its switcher and Alt's release picks
+                bool back = act.EndsWith(":back");
+                if (GetForegroundWindow() == frontWindow) { ToFront(tray); Later(() => SendKeys(TabKeys(back))); }
+                else SendKeys(TabKeys(back));
+            }
+            catch (Exception ex) { Log.Write("local key: " + ex.Message); }
+        }
+
+        void Later(Action a)
+        {
+            var t = new System.Windows.Forms.Timer { Interval = 60 };
+            t.Tick += delegate { t.Stop(); t.Dispose(); a(); };
+            t.Start();
+        }
+
+        static void ToFront(IntPtr w)
+        {
+            // Windows only lets the app that got the last input take the front: a tap of an unused key makes that us
+            SendKeys(new List<INPUT> { Key(0x87 /*F24*/, false), Key(0x87, true) });
+            SetForegroundWindow(w);
+        }
+
+        static void SendKeys(List<INPUT> seq) { SendInput((uint)seq.Count, seq.ToArray(), Marshal.SizeOf(typeof(INPUT))); }
+
+        /// <summary>Windows key + combo as key presses (for the self-test too).</summary>
+        public static List<Tuple<int, bool>> WinComboKeys(Keys combo)
+        {
+            return WinCombo(combo).Select(i => Tuple.Create((int)i.U.ki.wVk, (i.U.ki.dwFlags & 2u) != 0)).ToList();
+        }
+
+        static List<INPUT> WinCombo(Keys combo)
+        {
+            var mods = new List<ushort> { 0x5B };
+            if ((combo & Keys.Control) != 0) mods.Add(0xA2);
+            if ((combo & Keys.Alt) != 0) mods.Add(0xA4);
+            if ((combo & Keys.Shift) != 0) mods.Add(0xA0);
+            ushort vk = (ushort)(combo & Keys.KeyCode);
+            var seq = new List<INPUT>();
+            foreach (var m in mods) seq.Add(Key(m, false));
+            seq.Add(Key(vk, false)); seq.Add(Key(vk, true));
+            for (int i = mods.Count - 1; i >= 0; i--) seq.Add(Key(mods[i], true));
+            return seq;
+        }
+
+        static List<INPUT> TabKeys(bool back)
+        {
+            var seq = new List<INPUT>();
+            if (back) seq.Add(Key(0xA0, false));
+            seq.Add(Key(0x09, false)); seq.Add(Key(0x09, true));
+            if (back) seq.Add(Key(0xA0, true));
+            return seq;
+        }
+
         public void Dispose() { timer.Stop(); timer.Dispose(); Unhook(); }
 
         // ---- interop
@@ -302,6 +428,11 @@ namespace Bridge
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
         [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] inputs, int size);
         [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint mapType);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
+        [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);
+        [DllImport("user32.dll")] static extern bool LockWorkStation();
+        const int WM_SYSCOMMAND = 0x0112, SC_TASKLIST = 0xF130;
     }
 
     /// <summary>
