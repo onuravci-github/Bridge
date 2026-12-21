@@ -32,11 +32,18 @@ main.copied=Copied
 main.add=Add computer
 main.settings=Settings
 main.lock=Lock
+main.ts.missing=To connect from outside home, install Tailscale (on both PCs).
+main.ts.install=Install
+main.ts.off=Tailscale isn't connected. Open it and sign in to connect from outside home.
+main.ts.open=Open
 main.mycomputers=My computers
 main.empty=You haven't added a computer yet.\n\nInstall Bridge on your other computer too, then press "Add computer" here.\nTo connect both ways, add each computer on the other one.
 main.hint=Quit: {0}    Window: {1}    Mouse: {2}
 host.missing=This computer ({0}): setup incomplete
 host.on=This computer ({0}): open to connections
+host.viewer={0} is connected to this PC
+host.viewer.unknown=Another PC
+host.viewer.idle=idle for {0}
 host.off=This computer ({0}): closed to connections
 host.repair=Repair
 host.turnoff=Close
@@ -79,12 +86,15 @@ recv.fail.text={0} needs Bridge (or Kopru 3.2 or newer) running, with Tailscale 
 recv.otherpc=The other computer
 drop.title=Connection lost
 drop.text=Reconnecting at a lower speed ({0} Mbps)...
+drop.text.same=Reconnecting...
+clip.silent.title=Shared clipboard isn't working
+clip.silent.text=Bridge on {0} doesn't answer. Check that Bridge is open there (the icon next to the clock).
 speaker.saved=Saved. Sound source: {0}
 speaker.auto.short=Automatic
 repair.done=Repair finished.
 uac.declined=Windows permission wasn't given.
 ts.title=Access from outside home
-ts.howto=Sign in on the page that opened (with your Google, Microsoft or other account).\n\nOn your other computer, sign in with the same account too: Bridge > Settings > Access from outside home. That computer then shows up with a 100.x.x.x address and you can connect from anywhere.
+ts.howto=Sign in on the page that opened (with your Google, Microsoft or other account).\n\nOn your other computer, press Install on Bridge's main page too and sign in with the same account. That computer then shows up with a 100.x.x.x address and you can connect from anywhere.
 
 # ---- setup steps (run with administrator rights)
 el.unknown=Unknown operation.
@@ -162,8 +172,6 @@ set.tray=Keep running in the tray when closed
 set.clip=Shared clipboard
 set.hotkeys=Change shortcuts
 set.speaker=This computer's sound source
-set.ts.install=Set up access from outside home (Tailscale)
-set.ts.open=Open Tailscale (access from outside home)
 lang.restart=Restart Bridge now to switch the language?
 
 # ---- sound source
@@ -232,8 +240,8 @@ hk.dup=This combination is already in use.
 hk.reset=Back to defaults
 
 # ---- sending files
-files.nots=Sending files needs Tailscale on both computers.\n\nSet it up in Settings > "Access from outside home" (with the same account).
-files.notonts={0} doesn't show up on Tailscale.\n\nThat computer must also be signed in with the same account in Settings > "Access from outside home".
+files.nots=Sending files needs Tailscale on both computers.\n\nSet it up with the Tailscale notice on Bridge's main page (with the same account).
+files.notonts={0} doesn't show up on Tailscale.\n\nThat computer must also be signed in with the same account in the Tailscale notice on Bridge's main page.
 files.zipping=Preparing {0} (zip)...
 files.nothing=No files found to send.
 files.failed=Couldn't send
@@ -249,6 +257,7 @@ files.sent.info=In the Downloads folder on the other side.   {0} s
 
 # ---- notifications
 set.notify=Notifications
+set.hostbadge=Show on screen when someone is connected
 note.recv.one=Received from {0}
 note.recv.many={0} files received from {1}
 note.open=Open

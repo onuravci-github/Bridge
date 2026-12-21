@@ -27,6 +27,17 @@ namespace Bridge
         public int KbpsCap { get; set; }       // speed limit after a stream broke off (0 = none); eased after good sessions, ignored once old
         public string KbpsCapAt { get; set; }  // when it was set (ISO 8601)
 
+        public int LineKbps { get; set; }      // last measured line speed from there to here (0 = never measured)
+        public string LineAt { get; set; }     // when (ISO 8601)
+
+        /// <summary>The last measured speed, for when the other PC's Bridge can't answer now; forgotten after a week.</summary>
+        public int KnownLine()
+        {
+            DateTime at;
+            if (LineKbps <= 0 || LineAt == null || !DateTime.TryParse(LineAt, null, System.Globalization.DateTimeStyles.RoundtripKind, out at)) return 0;
+            return (DateTime.Now - at).TotalDays < 7 ? LineKbps : 0;
+        }
+
         /// <summary>The drop limit if it still counts: for 15 minutes when the line can be measured, else for 2 hours.</summary>
         public int FreshCap(bool measured)
         {
@@ -98,6 +109,7 @@ namespace Bridge
         public string Language { get; set; }    // "en" | "tr" | null = the Windows language
         public bool MuteNotifications { get; set; }  // Settings > notifications off (missing in older files = on)
         public bool UpdateCheckOff { get; set; }     // Settings > automatic update check off (missing = on)
+        public bool HostBadgeOff { get; set; }       // Settings > "show on screen when someone is connected" off (missing = on)
         public string LastUpdateCheck { get; set; }  // last automatic check, ISO 8601 UTC
         public string SkippedVersion { get; set; }   // "Skip this version"
 
@@ -916,26 +928,78 @@ namespace Bridge
             catch { return "ok"; }
         }
 
-        /// <summary>True while someone is streaming this PC (Sunshine's log says CLIENT CONNECTED with no DISCONNECTED after it).</summary>
-        public static bool HostSessionActive()
+        /// <summary>True while someone is streaming this PC, from Sunshine's log.</summary>
+        public static bool HostSessionActive() { DateTime since; return HostSession(out since); }
+
+        static readonly object hostLogLock = new object();
+        static long hostLogLength = -1; static bool hostLogActive; static DateTime hostLogSince;
+
+        public static bool HostSession(out DateTime since)
         {
+            since = DateTime.Now;
             try
             {
                 var sun = FindSunshine();
                 if (sun == null) return false;
                 var log = Path.Combine(Path.GetDirectoryName(sun), "config", "sunshine.log");
                 if (!File.Exists(log)) return false;
-                using (var fs = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                {
-                    long start = Math.Max(0, fs.Length - 512 * 1024);
-                    fs.Seek(start, SeekOrigin.Begin);
-                    var text = new StreamReader(fs, Encoding.UTF8).ReadToEnd();
-                    int on = text.LastIndexOf("CLIENT CONNECTED", StringComparison.Ordinal);
-                    int off = text.LastIndexOf("CLIENT DISCONNECTED", StringComparison.Ordinal);
-                    return on >= 0 && on > off;
-                }
+                lock (hostLogLock)
+                    using (var fs = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    {
+                        if (fs.Length != hostLogLength)
+                        {
+                            long length = fs.Length;
+                            fs.Seek(Math.Max(0, length - 512 * 1024), SeekOrigin.Begin);
+                            hostLogActive = SessionInLog(new StreamReader(fs, Encoding.UTF8).ReadToEnd(), out hostLogSince);
+                            hostLogLength = length;
+                        }
+                        since = hostLogSince;
+                        return hostLogActive;
+                    }
             }
             catch { return false; }
+        }
+
+        /// <summary>Whether a client is still connected at the end of the log text (several can be at once), and since when.</summary>
+        public static bool SessionInLog(string text, out DateTime since)
+        {
+            since = DateTime.Now;
+            int n = 0;
+            foreach (Match m in Regex.Matches(text, @"(?:\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)[^\]\n]*\][^\n]*?)?(?:active sessions: (\d+)|CLIENT (CONNECTED|DISCONNECTED))"))
+            {
+                if (m.Groups[2].Success) { n = Math.Min(n, Math.Max(0, int.Parse(m.Groups[2].Value) - 1)); continue; }   // Sunshine's own count, this one included
+                if (m.Groups[3].Value == "DISCONNECTED") { n = Math.Max(0, n - 1); continue; }
+                if (n++ > 0) continue;
+                DateTime at;
+                since = DateTime.TryParseExact(m.Groups[1].Value, "yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out at) ? at : DateTime.Now;
+            }
+            return n > 0;
+        }
+
+        // ---------- speed policy (fixed per stream: Moonlight can't change it while the picture runs)
+        /// <summary>The speed the chosen quality wants, without any limit.</summary>
+        public static int WantedKbps(string quality, bool remote)
+        {
+            int w, h, hz, kbps;
+            PickProfile(quality, remote, out w, out h, out hz, out kbps);
+            return kbps > 0 ? kbps : MoonlightDefaultKbps(w, h, hz);
+        }
+
+        /// <summary>
+        /// The limit after a stream broke off: none for a single drop (a short network cut says nothing about the speed);
+        /// three quarters of the speed when it is the second within 10 minutes.
+        /// </summary>
+        public static int CapAfterDrop(int usedKbps, DateTime? previousDrop, DateTime now)
+        {
+            if (previousDrop == null || (now - previousDrop.Value).TotalMinutes > 10) return 0;
+            return Math.Max(5000, (int)(usedKbps * 0.75));
+        }
+
+        /// <summary>True when the measured line carries clearly more than the running stream uses.</summary>
+        public static bool SpeedIsBack(int usedKbps, int wantedKbps, int measuredKbps)
+        {
+            return Math.Min(wantedKbps, measuredKbps * 0.7) >= usedKbps * 1.25;
         }
 
         // auto = native res 60 FPS; hq = native 60 FPS high bitrate; quality = native res at full Hz (kept id from older versions);

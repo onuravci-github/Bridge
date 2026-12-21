@@ -46,6 +46,29 @@ namespace Bridge
                 return ico == null ? null : new Bitmap(ico.ToBitmap(), px, px);
         }
 
+        /// <summary>The tray icon with a green dot: someone is connected to this PC.</summary>
+        public static Icon DotIcon(int px)
+        {
+            try
+            {
+                using (var b = IconBitmap(px))
+                {
+                    if (b == null) return null;
+                    using (var g = Graphics.FromImage(b))
+                    {
+                        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                        float d = px * 0.56f;
+                        var r = new RectangleF(px - d, px - d, d - 0.5f, d - 0.5f);
+                        using (var edge = new SolidBrush(Bg)) g.FillEllipse(edge, r);
+                        r.Inflate(-px * 0.07f, -px * 0.07f);
+                        using (var dot = new SolidBrush(Green)) g.FillEllipse(dot, r);
+                    }
+                    return Icon.FromHandle(b.GetHicon());   // made once, lives as long as Bridge
+                }
+            }
+            catch { return null; }
+        }
+
         public static int P(int v) { return (int)Math.Round(v * Scale); }
 
         /// <summary>Rounded window corners (Windows 11; nothing happens on Windows 10).</summary>
@@ -631,6 +654,7 @@ namespace Bridge
             Check(this, ref y, Loc.T("set.autostart"), Sys.AutoStart, v => Sys.AutoStart = v);
             Check(this, ref y, Loc.T("set.clip"), cfg.ClipShare, v => { cfg.ClipShare = v; cfg.Save(); });
             Check(this, ref y, Loc.T("set.notify"), !cfg.MuteNotifications, v => { cfg.MuteNotifications = !v; cfg.Save(); });
+            Check(this, ref y, Loc.T("set.hostbadge"), !cfg.HostBadgeOff, v => { cfg.HostBadgeOff = !v; cfg.Save(); main.HostBadgeChanged(); });
 
             // ---- Advanced (closed)
             y += Theme.P(8);
@@ -652,7 +676,6 @@ namespace Bridge
             ay += Theme.P(6);
             LinkRow(advanced, ref ay, Loc.T("set.speaker"), delegate { Close(); main.ChooseSpeaker(); });
             LinkRow(advanced, ref ay, Loc.T("set.hotkeys"), delegate { using (var f = new HotkeyForm(cfg)) if (f.ShowDialog(this) == DialogResult.OK) main.HotkeysChanged(); });
-            LinkRow(advanced, ref ay, Sys.FindTailscale() == null ? Loc.T("set.ts.install") : Loc.T("set.ts.open"), delegate { main.SetupTailscale(); Close(); });
             LinkRow(advanced, ref ay, Loc.T("host.repair"), delegate { Close(); main.Repair(); });
             advanced.Height = ay + Theme.P(4);
             Controls.Add(advanced);

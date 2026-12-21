@@ -20,7 +20,9 @@ namespace Bridge
         readonly Label hostDot, hostText, addrText, empty, hint;
         readonly LinkLabel hostToggle, copyAddr;
         readonly FlowLayoutPanel list;
-        readonly Panel header;
+        readonly Panel header, remote;     // remote: "install Tailscale" / "sign in", hidden once it works
+        readonly Label remoteText;
+        readonly Button remoteBtn;
         readonly Dictionary<Computer, Label> dots = new Dictionary<Computer, Label>();
         readonly System.Windows.Forms.Timer timer;
         readonly NotifyIcon tray;
@@ -45,6 +47,15 @@ namespace Bridge
         bool hostActive;          // someone streams this PC right now (from Sunshine's log)
         DateTime hostSince;
         string clipIp;       // Tailscale address of the PC being streamed, for the shared clipboard
+        readonly System.Windows.Forms.Timer streamTimer;   // once a second: shared clipboard, speed coming back
+        DateTime lastInStream;    // last key press or mouse move in the stream
+        // a stream that runs below the wanted speed: the line is measured again now and then
+        int wantedKbps, probeMinutes;
+        DateTime nextProbe, speedBackAt;
+        bool probing, speedBack;
+        readonly Dictionary<Computer, DateTime> lastDrop = new Dictionary<Computer, DateTime>();
+        HostBadge badge;
+        Icon plainIcon, busyIcon;
 
         public MainForm(AppConfig cfg, string password, bool startLocked)
         {
@@ -114,8 +125,27 @@ namespace Bridge
             middle.Controls.Add(list);
             middle.Controls.Add(listTitle);
 
+            // ---- connecting from outside home needs Tailscale: said here until it is installed and signed in
+            remote = new Panel { Dock = DockStyle.Top, Height = Theme.P(76), BackColor = Theme.Bg, Visible = false };
+            var card = new Panel { BackColor = Theme.Card };
+            var stripe = new Panel { BackColor = Color.FromArgb(245, 166, 35), Dock = DockStyle.Left, Width = Theme.P(4) };
+            remoteText = Theme.Lbl("", 9.5f, Theme.Text);
+            remoteText.AutoSize = false;
+            remoteText.TextAlign = ContentAlignment.MiddleLeft;
+            remoteBtn = Theme.Btn("");
+            remoteBtn.Click += delegate { SetupTailscale(); };
+            card.Controls.AddRange(new Control[] { remoteText, remoteBtn, stripe });
+            remote.Controls.Add(card);
+            remote.Resize += delegate
+            {
+                card.SetBounds(Theme.P(22), 0, remote.ClientSize.Width - Theme.P(44), Theme.P(62));
+                remoteBtn.SetBounds(card.Width - Theme.P(118), Theme.P(13), Theme.P(104), Theme.P(36));
+                remoteText.SetBounds(Theme.P(18), 0, remoteBtn.Left - Theme.P(28), card.Height);
+            };
+
             Controls.Add(middle);
             Controls.Add(bottom);
+            Controls.Add(remote);
             Controls.Add(header);
 
             // ---- tray
@@ -134,6 +164,7 @@ namespace Bridge
                 PickAndSend(target, ip);
             };
             clip.FilesArrived = (from, names) => Notifier.Show(Notes.Received(from, names, Files.Downloads()));
+            clip.PeerSilent = () => Notifier.Show(Notes.ClipSilent(current != null ? current.Name : Loc.T("recv.otherpc")));
             clip.Pulled = len => Notifier.Show(Notes.Clipboard(current != null ? current.Name : Loc.T("recv.otherpc")));
             // nothing pops up over a stream picture: not while Moonlight is in front here, not while this PC is streamed
             Notifier.Muted = () => cfg.MuteNotifications;
@@ -141,9 +172,12 @@ namespace Bridge
             updateTimer = new System.Windows.Forms.Timer { Interval = 8000 };
             updateTimer.Tick += delegate { updateTimer.Interval = 3600000; AutoUpdateCheck(); };
             if (!Sys.Offline) updateTimer.Start();
-            hostPoll = new System.Windows.Forms.Timer { Interval = 10000 };
+            hostPoll = new System.Windows.Forms.Timer { Interval = 3000 };
             hostPoll.Tick += delegate { PollHost(); };
             if (!Sys.Offline) hostPoll.Start();
+            streamTimer = new System.Windows.Forms.Timer { Interval = 1000 };
+            streamTimer.Tick += delegate { StreamTick(); };
+            if (!Sys.Offline) { streamTimer.Start(); AddClipboardFormatListener(Handle); }
             UpdateHint();
             RebuildList();
             timer = new System.Windows.Forms.Timer { Interval = 5000 };
@@ -154,8 +188,23 @@ namespace Bridge
 
         void LayoutHeader()
         {
+            // a long "X is connected..." line is cut with "..." so the link after it stays in the window
+            hostText.AutoEllipsis = true;
+            hostText.MaximumSize = new Size(Math.Max(Theme.P(120), header.Width - hostText.Left - hostToggle.Width - Theme.P(24)), Theme.P(24));
             hostToggle.Location = new Point(hostText.Right + Theme.P(8), hostText.Top + Theme.P(1));
             copyAddr.Location = new Point(addrText.Right + Theme.P(6), addrText.Top);
+        }
+
+        public enum TailscaleState { Ready, Missing, NotConnected }
+
+        public void ShowTailscaleState(TailscaleState s)
+        {
+            if (s != TailscaleState.Ready)
+            {
+                remoteText.Text = Loc.T(s == TailscaleState.Missing ? "main.ts.missing" : "main.ts.off");
+                remoteBtn.Text = Loc.T(s == TailscaleState.Missing ? "main.ts.install" : "main.ts.open");
+            }
+            if (remote.Visible != (s != TailscaleState.Ready)) remote.Visible = s != TailscaleState.Ready;
         }
 
         void UpdateHint()
@@ -175,6 +224,11 @@ namespace Bridge
         {
             var m = tray.ContextMenuStrip;
             m.Items.Clear();
+            if (hostActive)
+            {
+                m.Items.Add("\u25CF " + HostLine(), null, delegate { ShowFromTray(); }).ForeColor = Theme.Green;
+                m.Items.Add(new ToolStripSeparator());
+            }
             if (!locked)
             {
                 foreach (var c in Ordered().Take(6))
@@ -199,16 +253,31 @@ namespace Bridge
             m.Items.Add(Loc.T("tray.exit"), null, delegate { ExitApp(); });
         }
 
+        LockForm asking;
+
+        /// <summary>
+        /// Opened by hand (or by the Hub after an update): asks for the password with everything behind it already running, so
+        /// the shared clipboard answers the other PC even if nobody is here to type it.
+        /// </summary>
+        public void FirstUnlock()
+        {
+            ShowFromTray();
+            if (locked && !exiting && !cfg.KeepInTray) ExitApp();
+        }
+
         public void ShowFromTray()
         {
             if (locked)
             {
+                if (asking != null) { asking.Activate(); return; }
                 using (var l = new LockForm(cfg))
                 {
+                    asking = l;
                     l.ShowInTaskbar = true;
                     l.TopMost = true;
                     l.Shown += delegate { l.Activate(); };
-                    if (l.ShowDialog() != DialogResult.OK) return;
+                    try { if (l.ShowDialog() != DialogResult.OK) return; }
+                    finally { asking = null; }
                     Password = l.Password;
                     locked = false;
                 }
@@ -307,6 +376,8 @@ namespace Bridge
                 try { clip.Dispose(); } catch { }
                 try { timer.Dispose(); } catch { }
                 try { hostPoll.Dispose(); } catch { }
+                try { streamTimer.Dispose(); } catch { }
+                try { if (badge != null) badge.Dispose(); } catch { }
                 try { updateTimer.Dispose(); } catch { }
                 try { if (modeWatch != null) modeWatch.Dispose(); } catch { }
                 NoteWindow.DismissAll();
@@ -325,24 +396,133 @@ namespace Bridge
             base.OnFormClosing(e);
         }
 
-        /// <summary>Watches whether this PC is being streamed: keeps notifications off its screen meanwhile, says when it ended.</summary>
+        /// <summary>Watches whether this PC is being streamed: shows who is connected, keeps notifications off its screen, says when it ended.</summary>
         void PollHost()
         {
             if (hostBusy) return;
             hostBusy = true;
-            Task.Factory.StartNew(() => Sys.HostRunning() == true && Sys.HostSessionActive()).ContinueWith(t => Theme.Ui(this, () =>
+            DateTime since = DateTime.Now;
+            Task.Factory.StartNew(() => Sys.HostRunning() == true && Sys.HostSession(out since)).ContinueWith(t => Theme.Ui(this, () =>
             {
                 hostBusy = false;
                 bool active = t.Exception == null && t.Result;
-                if (active == hostActive) return;
+                bool changed = active != hostActive;
                 hostActive = active;
-                if (active) { hostSince = DateTime.Now; Log.Write("host session started"); return; }
+                if (active) hostSince = since;
+                if (active || changed) ShowHostSession();
+                if (!changed) return;
+                if (active) { Log.Write("host session started"); return; }
                 Log.Write("host session ended");
                 Notifier.Show(Notes.HostEnded(DateTime.Now - hostSince));
                 Notifier.Flush();
             }));
         }
         bool hostBusy;
+
+        /// <summary>"HOOK is connected to this PC · 12 min · no activity for 5 min".</summary>
+        string HostLine()
+        {
+            string name = null; int idle = -1;
+            var v = clip.Viewer;
+            if (v != null && v.Seen >= hostSince.AddMinutes(-1))
+            {
+                var known = cfg.Computers.FirstOrDefault(x => x.Address == v.Ip);
+                name = v.Name ?? (known != null ? known.Name : null);
+                // reports come every second; without a fresh one the idle time is unknown
+                if ((DateTime.Now - v.Seen).TotalSeconds < 15) idle = v.IdleSeconds;
+            }
+            return Notes.HostLine(name, DateTime.Now - hostSince, idle);
+        }
+
+        /// <summary>Someone is connected to this PC: a small label on the screen, a green dot on the tray icon, the main window's first line.</summary>
+        void ShowHostSession()
+        {
+            if (exiting) return;
+            if (plainIcon == null) { plainIcon = tray.Icon; busyIcon = Theme.DotIcon(SystemInformation.SmallIconSize.Width) ?? plainIcon; }
+            tray.Icon = hostActive ? busyIcon : plainIcon;
+            var line = hostActive ? HostLine() : null;
+            var tipText = line ?? "Bridge";
+            tray.Text = tipText.Length > 63 ? tipText.Substring(0, 62) + "\u2026" : tipText;
+            UpdateHostText();
+            if (line != null && !cfg.HostBadgeOff)
+            {
+                if (badge == null) badge = new HostBadge();
+                badge.Say(line);
+            }
+            else if (badge != null) badge.Hide();
+        }
+
+        public void HostBadgeChanged() { ShowHostSession(); }
+
+        void UpdateHostText()
+        {
+            if (hostActive && hostState == true) { hostText.Text = HostLine(); LayoutHeader(); }
+            else if (hostState == true) { hostText.Text = Loc.F("host.on", Sys.MachineName); LayoutHeader(); }
+        }
+
+        // ---------------- once a second during a stream
+        [StructLayout(LayoutKind.Sequential)] struct LASTINPUTINFO { public uint cbSize, dwTime; }
+        [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO i);
+        [DllImport("user32.dll")] static extern bool AddClipboardFormatListener(IntPtr hWnd);
+        const int WM_CLIPBOARDUPDATE = 0x031D;
+
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            // copied here during a stream: over it goes, before the user is back in the stream pressing Ctrl+V
+            if (m.Msg == WM_CLIPBOARDUPDATE && clip != null && Streaming && cfg.ClipShare) clip.Push(clipIp);
+        }
+
+        static double InputIdleSeconds()
+        {
+            var i = new LASTINPUTINFO { cbSize = 8 };
+            return GetLastInputInfo(ref i) ? unchecked((uint)Environment.TickCount - i.dwTime) / 1000.0 : 0;
+        }
+
+        void StreamTick()
+        {
+            if (!Streaming) return;
+            double idle = InputIdleSeconds();
+            if (idle < 2 && HotkeyEngine.MoonlightInFront()) lastInStream = DateTime.Now;
+            clip.Poll(clipIp, InStreamIdle, cfg.ClipShare, false);
+            WatchSpeed(idle);
+        }
+
+        int InStreamIdle { get { return (int)Math.Max(0, (DateTime.Now - lastInStream).TotalSeconds); } }
+
+        /// <summary>
+        /// A stream that had to start slow stays slow, because Moonlight fixes the speed at the start. So the line is
+        /// measured again every few minutes; once it is fast again the stream is reopened at full speed, in a moment when
+        /// nobody types or moves the mouse.
+        /// </summary>
+        void WatchSpeed(double idle)
+        {
+            if (current == null || reconnecting || probing || clipIp == null || streamKbps >= wantedKbps * 0.9) return;
+            if (speedBack)
+            {
+                if ((DateTime.Now - speedBackAt).TotalMinutes > 10) { speedBack = false; return; }   // measured too long ago
+                if (idle < 8) return;
+                speedBack = false;
+                Log.Write("speed is back: reopening at full speed (was " + streamKbps + " kbps)");
+                current.KbpsCap = 0; current.KbpsCapAt = null; cfg.Save();
+                Reconnect(true);
+                return;
+            }
+            if (DateTime.Now < nextProbe) return;
+            probing = true;
+            var c = current; var ip = clipIp; int used = streamKbps, wanted = wantedKbps;
+            Task.Factory.StartNew(() => ClipSync.MeasureKbps(ip)).ContinueWith(t => Theme.Ui(this, () =>
+            {
+                probing = false;
+                nextProbe = DateTime.Now.AddMinutes(probeMinutes);
+                int speed = t.Exception == null ? t.Result : 0;
+                if (current != c || !Streaming || speed <= 0) return;
+                Log.Write("line speed during the slow stream: " + speed + " kbps");
+                if (!Sys.SpeedIsBack(used, wanted, speed)) return;
+                speeds[c] = Tuple.Create(DateTime.Now, speed);
+                speedBack = true; speedBackAt = DateTime.Now;
+            }));
+        }
 
         // ---------------- list
         IEnumerable<Computer> Ordered()
@@ -520,11 +700,13 @@ namespace Bridge
                 var host = Sys.HostRunning();
                 var ips = Sys.LocalIPv4();
                 var online = comps.AsParallel().ToDictionary(c => c, c => Sys.TcpOpen(c.Address, 47989, 900));
-                return Tuple.Create(host, ips, online);
+                var ts = ips.Any(Sys.IsTailscale) ? TailscaleState.Ready : Sys.FindTailscale() == null ? TailscaleState.Missing : TailscaleState.NotConnected;
+                return Tuple.Create(host, ips, online, ts);
             }).ContinueWith(t => Theme.Ui(this, () =>
             {
                 busy = false;
                 if (t.Exception != null) return;
+                ShowTailscaleState(t.Result.Item4);
                 hostState = t.Result.Item1;
                 var name = Sys.MachineName;
                 if (hostState == null)
@@ -536,7 +718,7 @@ namespace Bridge
                 else if (hostState == true)
                 {
                     hostDot.ForeColor = Theme.Green;
-                    hostText.Text = Loc.F("host.on", name);
+                    hostText.Text = hostActive ? HostLine() : Loc.F("host.on", name);
                     hostToggle.Text = Loc.T("host.turnoff");
                 }
                 else
@@ -596,27 +778,39 @@ namespace Bridge
             if (locked) { ShowFromTray(); return; }
             Cursor = Cursors.WaitCursor;
             ShowConnecting(c);
-            bool skipCheck = reconnecting;  // it was just streaming; don't spend up to 2 s checking again
+            bool again = reconnecting;  // it was just streaming
             bool remote = !Sys.IsLocalAddress(c.Address);
             Tuple<DateTime, int> known;
-            int cachedSpeed = speeds.TryGetValue(c, out known) && (DateTime.Now - known.Item1).TotalMinutes < 10 ? known.Item2 : -1;
+            int wanted = Sys.WantedKbps(cfg.Quality, remote);
+            // a good measurement counts for 10 minutes, one too low for this picture only for one
+            int cachedSpeed = speeds.TryGetValue(c, out known) && (DateTime.Now - known.Item1).TotalMinutes < (known.Item2 * 0.7 >= wanted ? 10 : 1) ? known.Item2 : -1;
             // Over the internet, measure first how fast the other PC can send here: the picture's speed is fixed when the
             // stream starts, so starting above what the line carries makes it pile up and break off a few minutes later.
             Task.Factory.StartNew(() =>
             {
-                bool ok = skipCheck || Sys.TcpOpen(c.Address, 47989, 2000);
+                bool ok = Sys.TcpOpen(c.Address, 47989, 2000);
+                // after a drop the network may need a moment to come back
+                for (var wait = Stopwatch.StartNew(); !ok && again && wait.Elapsed.TotalSeconds < 30; ok = Sys.TcpOpen(c.Address, 47989, 2000)) Thread.Sleep(1000);
                 int speed = 0;
                 if (ok && remote)
-                    speed = cachedSpeed >= 0 ? cachedSpeed : ClipSync.MeasureKbps(Sys.IsTailscale(c.Address) ? c.Address : Files.TailscaleAddress(c));
+                    speed = cachedSpeed >= 0 ? cachedSpeed : ClipSync.MeasureBest(Sys.IsTailscale(c.Address) ? c.Address : Files.TailscaleAddress(c), wanted);
                 return Tuple.Create(ok, speed);
             }).ContinueWith(t => Theme.Ui(this, () =>
             {
                 Cursor = Cursors.Default;
                 int speed = t.Result.Item2;
-                if (remote && cachedSpeed < 0 && speed > 0) { speeds[c] = Tuple.Create(DateTime.Now, speed); Log.Write("line speed to here: " + speed + " kbps"); }
+                if (remote && cachedSpeed < 0 && speed > 0) { speeds[c] = Tuple.Create(DateTime.Now, speed); c.LineKbps = speed; c.LineAt = DateTime.Now.ToString("o"); Log.Write("line speed to here: " + speed + " kbps"); }
+                if (remote && speed == 0 && t.Result.Item1)
+                {
+                    // Bridge there doesn't answer: the last known speed is a better guess than none (40 Mbps on a 15 Mbps line stutters)
+                    speed = c.KnownLine();
+                    Log.Write("line speed can't be measured now" + (speed > 0 ? "; using the last one, " + speed + " kbps" : ""));
+                }
                 if (!t.Result.Item1)
                 {
                     HideConnecting();
+                    reconnecting = false;
+                    if (stats != null && !stats.IsDisposed) stats.Close();
                     if (!Visible) ShowFromTray();
                     MessageBox.Show(this, Loc.F("connect.unreachable", c.Name), "Bridge", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
@@ -631,9 +825,13 @@ namespace Bridge
                 if (dropCap > 0) cap = cap > 0 ? Math.Min(cap, dropCap) : dropCap;
                 if (cap > 0) Log.Write("speed limit " + cap + " kbps (measured " + speed + ", after-drop " + dropCap + ")");
                 var err = Sys.Stream(c.Address, cfg, displayMode, cap, out p, out used);
-                streamKbps = used;
+                streamKbps = used; wantedKbps = wanted;
+                speedBack = false;
+                if (!again) probeMinutes = 3;
+                nextProbe = DateTime.Now.AddMinutes(probeMinutes);
+                lastInStream = DateTime.Now;
                 var started = DateTime.Now;
-                if (err != null) { HideConnecting(); MessageBox.Show(this, err, "Bridge", MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
+                if (err != null) { HideConnecting(); reconnecting = false; MessageBox.Show(this, err, "Bridge", MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
                 c.LastUsed = DateTime.Now.ToString("o");
                 cfg.Save();
                 RebuildList();
@@ -670,8 +868,9 @@ namespace Bridge
         }
 
         /// <summary>
-        /// A stream that broke off ("Connection terminated: -1") was sending more than the line could carry: remember a lower
-        /// speed for that PC and reconnect by itself. After a long trouble-free session the limit is eased again step by step.
+        /// A stream that broke off ("Connection terminated: -1") is reopened by itself, at the same speed: usually the network
+        /// was only gone for a moment. Only when it breaks off again within 10 minutes the speed is lowered for a while
+        /// (WatchSpeed raises it again). After a long trouble-free session the limit is eased step by step.
         /// Returns true when a reconnect was started.
         /// </summary>
         bool AfterStream(Computer c, string mode, int usedKbps, DateTime started)
@@ -679,11 +878,14 @@ namespace Bridge
             var minutes = (DateTime.Now - started).TotalMinutes;
             if (Sys.LastStreamEnd(started) == "drop" && !exiting)
             {
-                c.KbpsCap = Math.Max(5000, (int)(usedKbps * 0.75));
-                c.KbpsCapAt = DateTime.Now.ToString("o");
+                DateTime prev;
+                c.KbpsCap = Sys.CapAfterDrop(usedKbps, lastDrop.TryGetValue(c, out prev) ? prev : (DateTime?)null, DateTime.Now);
+                c.KbpsCapAt = c.KbpsCap > 0 ? DateTime.Now.ToString("o") : null;
+                lastDrop[c] = DateTime.Now;
+                if (c.KbpsCap > 0) probeMinutes = Math.Min(60, Math.Max(3, probeMinutes) * 2);   // full speed didn't hold: wait longer before the next try
                 cfg.Save();
                 speeds.Remove(c);   // measure again before reconnecting
-                Log.Write("stream dropped after " + minutes.ToString("0.0") + " min at " + usedKbps + " kbps; limit now " + c.KbpsCap);
+                Log.Write("stream dropped after " + minutes.ToString("0.0") + " min at " + usedKbps + " kbps; limit now " + (c.KbpsCap > 0 ? c.KbpsCap.ToString() : "none"));
                 if (minutes > 3) autoRetries = 0;
                 if (autoRetries < 3)
                 {
@@ -846,9 +1048,9 @@ namespace Bridge
                     Notifier.HideAll();
                     if (cfg.ClipShare) clip.Push(clipIp);
                     break;
-                case "away":    // left the stream (or it closed): bring over what was copied there
+                case "away":    // left the stream (or it closed): bring over what was copied there, without waiting for the next round
                     Notifier.Flush();
-                    if (cfg.ClipShare) clip.Pull(clipIp);
+                    if (cfg.ClipShare) clip.Poll(clipIp, InStreamIdle, true, true);
                     break;
             }
         }
@@ -861,7 +1063,8 @@ namespace Bridge
                 if (current != c) return;
                 clipIp = t.Exception == null ? t.Result : null;
                 Log.Write("clipboard peer: " + (clipIp ?? "none (no Tailscale)"));
-                if (clipIp != null && cfg.ClipShare && HotkeyEngine.MoonlightInFront()) clip.Push(clipIp);
+                clip.StartPeer(clipIp);
+                clip.Poll(clipIp, InStreamIdle, cfg.ClipShare, true);
             }));
         }
 
@@ -883,12 +1086,13 @@ namespace Bridge
         }
 
         /// <summary>Restarts the stream with the current settings (quality or audio changed from the panel).</summary>
-        public void Reconnect()
+        /// <param name="byItself">Not asked for by the user: another app may be in front, so no key presses, just close the window.</param>
+        public void Reconnect(bool byItself = false)
         {
             if (!Streaming || current == null) return;
             var c = current; var mode = currentMode; var p = streamProc;
             reconnecting = true;
-            PanelKey('Q');
+            if (byItself) { try { p.CloseMainWindow(); } catch { } } else PanelKey('Q');
             Task.Factory.StartNew(() => { if (!p.WaitForExit(8000)) try { p.Kill(); } catch { } })
                 .ContinueWith(t => Theme.Ui(this, () => Connect(c, mode)));
         }
@@ -1260,20 +1464,13 @@ namespace Bridge
                     }
                     if (brandNew) FirstRunDefaults();
                 }
-                else if (!trayStart)
-                {
-                    using (var l = new LockForm(cfg))
-                    {
-                        if (l.ShowDialog() != DialogResult.OK) return 0;
-                        pw = l.Password; locked = false;
-                    }
-                }
 
                 var main = new MainForm(cfg, pw, locked);
                 var unused = main.Handle;
                 ListenForSignals(main, showEvent, quitEvent);
 
-                if (!trayStart) main.Show();
+                if (!locked) main.Show();
+                else if (!trayStart) main.BeginInvoke((Action)main.FirstUnlock);
                 else
                 {
                     // Started with Windows: ask for the password right away, on top, so it isn't forgotten in the tray.

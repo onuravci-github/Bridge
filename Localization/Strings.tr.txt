@@ -32,11 +32,18 @@ main.copied=Kopyalandı
 main.add=Bilgisayar ekle
 main.settings=Ayarlar
 main.lock=Kilitle
+main.ts.missing=Uzaktan bağlantı için Tailscale'i kur (iki bilgisayarda da).
+main.ts.install=Kur
+main.ts.off=Tailscale bağlı değil. Uzaktan bağlantı için aç ve giriş yap.
+main.ts.open=Aç
 main.mycomputers=Bilgisayarlarım
 main.empty=Henüz bilgisayar eklemedin.\n\nDiğer bilgisayarına da Bridge'i kur, sonra burada "Bilgisayar ekle"ye bas.\nKarşılıklı bağlanmak için her iki bilgisayarda da diğerini ekle.
 main.hint=Çık: {0}    Pencere: {1}    Mouse: {2}
 host.missing=Bu bilgisayar ({0}): kurulum eksik
 host.on=Bu bilgisayar ({0}): bağlantılara açık
+host.viewer={0} bu bilgisayara bağlı
+host.viewer.unknown=Başka bir bilgisayar
+host.viewer.idle={0} hareketsiz
 host.off=Bu bilgisayar ({0}): bağlantılara kapalı
 host.repair=Onar
 host.turnoff=Kapat
@@ -79,12 +86,15 @@ recv.fail.text={0} tarafında Bridge (veya Köprü 3.2 ya da üstü) açık olma
 recv.otherpc=Karşı bilgisayar
 drop.title=Bağlantı koptu
 drop.text=Daha düşük hızla ({0} Mbps) yeniden bağlanılıyor...
+drop.text.same=Yeniden bağlanılıyor...
+clip.silent.title=Ortak pano çalışmıyor
+clip.silent.text={0} bilgisayarındaki Bridge yanıt vermiyor. Orada Bridge'in açık olduğuna bak (saatin yanındaki simge).
 speaker.saved=Kaydedildi. Ses kaynağı: {0}
 speaker.auto.short=Otomatik
 repair.done=Onarım tamamlandı.
 uac.declined=Windows izni verilmedi.
 ts.title=Ev dışından erişim
-ts.howto=Açılan sayfadan (Google, Microsoft vb. hesabınla) giriş yap.\n\nDiğer bilgisayarında da Bridge > Ayarlar > Ev dışından erişim ile aynı hesapla giriş yap. Sonra o bilgisayar listede 100.x.x.x adresiyle görünür; her yerden bağlanabilirsin.
+ts.howto=Açılan sayfadan (Google, Microsoft vb. hesabınla) giriş yap.\n\nDiğer bilgisayarında da Bridge'in ana sayfasında Kur'a bas ve aynı hesapla giriş yap. Sonra o bilgisayar listede 100.x.x.x adresiyle görünür; her yerden bağlanabilirsin.
 
 # ---- kurulum adımları (yönetici izniyle)
 el.unknown=Bilinmeyen işlem.
@@ -162,8 +172,6 @@ set.tray=Kapatınca simge olarak çalışsın
 set.clip=Ortak pano
 set.hotkeys=Kısayolları değiştir
 set.speaker=Bu bilgisayarın ses kaynağı
-set.ts.install=Ev dışından erişimi kur (Tailscale)
-set.ts.open=Tailscale'i aç (ev dışından erişim)
 lang.restart=Dilin değişmesi için Bridge şimdi yeniden başlatılsın mı?
 
 # ---- ses kaynağı
@@ -232,8 +240,8 @@ hk.dup=Bu kombinasyon zaten kullanılıyor.
 hk.reset=Varsayılana dön
 
 # ---- dosya gönderme
-files.nots=Dosya göndermek için iki bilgisayarda da Tailscale lazım.\n\nAyarlar > "Ev dışından erişim" ile kur (aynı hesapla).
-files.notonts={0} Tailscale'de görünmüyor.\n\nO bilgisayarda da Ayarlar > "Ev dışından erişim" ile aynı hesapla giriş yapılmış olmalı.
+files.nots=Dosya göndermek için iki bilgisayarda da Tailscale lazım.\n\nBridge'in ana sayfasındaki Tailscale uyarısı ile kur (aynı hesapla).
+files.notonts={0} Tailscale'de görünmüyor.\n\nO bilgisayarda da Bridge'in ana sayfasındaki Tailscale uyarısı ile aynı hesapla giriş yapılmış olmalı.
 files.zipping={0} hazırlanıyor (zip)...
 files.nothing=Gönderilecek dosya bulunamadı.
 files.failed=Gönderilemedi
@@ -249,6 +257,7 @@ files.sent.info=Karşıda İndirilenler klasöründe.   {0} sn
 
 # ---- bildirimler
 set.notify=Bildirimler
+set.hostbadge=Birisi bağlıyken ekranda göster
 note.recv.one={0} bilgisayarından dosya geldi
 note.recv.many={1} bilgisayarından {0} dosya geldi
 note.open=Aç

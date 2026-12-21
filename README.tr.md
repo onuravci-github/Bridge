@@ -21,8 +21,9 @@ Bridge, **Köprü 3.5**'in yeni adıdır ve hâlâ Köprü kullanan bilgisayarla
 
 - **Tek tıkla bağlan**: tam ekran ya da boyutu değiştirilebilen pencerede.
 - **Görüntü profilleri**: otomatik (ekranının çözünürlüğü, 60 FPS), yüksek kalite, yüksek FPS (monitörünün tam Hz'i),
-  net 30 FPS ve zayıf internet için 1080p. İnternet üzerinden önce hız ölçülür; yayın koparsa daha düşük hızla
-  kendiliğinden yeniden bağlanır.
+  net 30 FPS ve zayıf internet için 1080p. İnternet üzerinden önce hız ölçülür; yayın koparsa aynı hızla
+  kendiliğinden yeniden bağlanır. 10 dakika içinde yine koparsa bir süre
+  yavaşlar, hat düzelince tam hıza döner.
 - **Ses** sadece sende ya da iki bilgisayarda da. Karşıda sanal hoparlör (Steam Streaming Speakers, VB-CABLE) varsa
   kendiliğinden o kullanılır.
 - **Oyun kolu**: oturduğun bilgisayara takılı Xbox / PlayStation kolu karşıda çalışır.
@@ -73,7 +74,7 @@ Bridge bu programları kendi içinde taşımaz. İlk kurulumda (ya da **Ayarlar 
 | **Sunshine** | Yayın sunucusu: başka bilgisayarlar buna bağlanır | winget `LizardByte.Sunshine`, olmazsa LizardByte/Sunshine'ın son GitHub sürümü |
 | **Moonlight** | Karşı bilgisayarı gösteren uygulama | winget `MoonlightGameStreamingProject.Moonlight`, olmazsa moonlight-stream/moonlight-qt'nin son GitHub sürümü |
 | **ViGEmBus** | Sanal oyun kolu sürücüsü, kolun karşıda çalışsın diye | winget `ViGEm.ViGEmBus`, olmazsa GitHub'dan ViGEmBus 1.22.0 |
-| **Tailscale** *(isteğe bağlı)* | Ev dışından erişim ve dosya gönderme | Sadece **Ayarlar → Ev dışından erişim**'e basınca: winget `tailscale.tailscale`, olmazsa pkgs.tailscale.com |
+| **Tailscale** *(isteğe bağlı)* | Ev dışından erişim ve dosya gönderme | Sadece ana sayfadaki uyarıda **Kur**'a basınca: winget `tailscale.tailscale`, olmazsa pkgs.tailscale.com |
 
 Kurulum ayrıca Sunshine'ın kullanıcı adını ve şifresini (Bridge şifren) ayarlar, Sunshine'ın kendi tepsi simgesini
 kapatır ve **sadece senin Tailscale cihazlarının** (100.64.0.0/10) TCP 47970 portuna ulaşmasına izin veren tek bir
@@ -87,7 +88,7 @@ için kullanır.
    **o bilgisayarın** Bridge şifresini yaz ve **Ekle**'ye bas. Moonlight eşleştirmesi kendiliğinden yapılır.
    <br><img src="docs/add-tr.png" width="300" alt="Bilgisayar ekle">
 3. **Bağlan**'a bas. Ters yönde de bağlanmak için diğer bilgisayarda da bunu ekle.
-4. Ev dışından erişim ve dosya göndermek için: iki bilgisayarda da **Ayarlar → Ev dışından erişim**'e bas ve
+4. Ev dışından erişim ve dosya göndermek için: iki bilgisayarda da Bridge'in ana sayfasındaki Tailscale uyarısında **Kur**'a bas ve
    Tailscale'e **aynı hesapla** giriş yap. Diğer bilgisayar 100.x.x.x adresiyle görünür. Dosya göndermek için
    Tailscale yönetim sayfasında "Send Files" açık olmalı.
 

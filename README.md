@@ -26,8 +26,9 @@ Bridge is the new name of **Kopru 3.5** and can connect to computers that still 
 
 - **Connect with one click** to your other computers, full screen or in a resizable window.
 - **Picture profiles**: automatic (your screen's resolution, 60 FPS), high quality, high FPS (your monitor's full Hz),
-  sharp 30 FPS, and a 1080p profile for weak internet. Over the internet the speed is measured first, and if a stream
-  breaks off it reconnects by itself at a lower speed.
+  sharp 30 FPS, and a 1080p profile for weak internet. Over the internet the speed is measured first. If a stream
+  breaks off it reconnects by itself at the same speed; only if that happens again within 10 minutes it goes slower for a
+  while, and it returns to full speed once the line is fast again.
 - **Sound** only on your side or on both computers. A virtual speaker (Steam Streaming Speakers or VB-CABLE) is used
   automatically when the other computer has one.
 - **Gamepad**: an Xbox / PlayStation controller plugged into the computer you sit at works on the other one.
@@ -79,7 +80,7 @@ missing, first with **winget** (Windows Package Manager), and if that fails from
 | **Sunshine** | Streaming server: lets other computers connect to this one | winget `LizardByte.Sunshine`, else the latest GitHub release of LizardByte/Sunshine |
 | **Moonlight** | The app that shows the other computer | winget `MoonlightGameStreamingProject.Moonlight`, else the latest GitHub release of moonlight-stream/moonlight-qt |
 | **ViGEmBus** | Virtual gamepad driver, so your controller works on the other computer | winget `ViGEm.ViGEmBus`, else ViGEmBus 1.22.0 from GitHub |
-| **Tailscale** *(optional)* | Access from outside home and file sending | Only when you press **Settings → Access from outside home**: winget `tailscale.tailscale`, else pkgs.tailscale.com |
+| **Tailscale** *(optional)* | Access from outside home and file sending | Only when you press **Install** in the notice on the main page: winget `tailscale.tailscale`, else pkgs.tailscale.com |
 
 Setup also sets Sunshine's user name and password (your Bridge password), turns off Sunshine's own tray icon, and adds
 one firewall rule ("Kopru Pano") that lets **only your own Tailscale devices** (100.64.0.0/10) reach TCP port 47970,
@@ -92,7 +93,7 @@ which Bridge uses for copy-paste, file requests, screen choice and the speed tes
    **that computer's** Bridge password and press **Add**. Pairing with Moonlight happens automatically.
    <br><img src="docs/add-en.png" width="300" alt="Add computer">
 3. Press **Connect**. To connect the other way too, add this computer on the other one as well.
-4. For access from outside home and for sending files: on both computers press **Settings → Access from outside home**
+4. For access from outside home and for sending files: on both computers press **Install** in the Tailscale notice on Bridge's main page
    and sign in to Tailscale with the **same account**. The other computer then shows up with a 100.x.x.x address.
    File sending needs "Send Files" turned on in the Tailscale admin console.
 

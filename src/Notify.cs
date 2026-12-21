@@ -700,9 +700,24 @@ namespace Bridge
             return n;
         }
 
+        /// <summary>mbps 0 = reconnecting at the same speed.</summary>
         public static Note Dropped(int mbps)
         {
-            return new Note { Kind = NoteKind.Dropped, Title = Loc.T("drop.title"), Text = Loc.F("drop.text", mbps), Seconds = 5 };
+            return new Note { Kind = NoteKind.Dropped, Title = Loc.T("drop.title"), Text = mbps > 0 ? Loc.F("drop.text", mbps) : Loc.T("drop.text.same"), Seconds = 5 };
+        }
+
+        /// <summary>Who is connected to this PC, for how long, and since when nothing was done there (idleSeconds -1 = unknown).</summary>
+        public static string HostLine(string name, TimeSpan length, int idleSeconds)
+        {
+            var s = Loc.F("host.viewer", name ?? Loc.T("host.viewer.unknown"));
+            if (length.TotalMinutes >= 1) s += "  \u00B7  " + Duration(length);
+            if (idleSeconds >= 60) s += "  \u00B7  " + Loc.F("host.viewer.idle", Duration(TimeSpan.FromSeconds(idleSeconds)));
+            return s;
+        }
+
+        public static Note ClipSilent(string who)
+        {
+            return new Note { Kind = NoteKind.Warning, Important = true, Title = Loc.T("clip.silent.title"), Text = Loc.F("clip.silent.text", who), Seconds = 9 };
         }
 
         public static Note HostEnded(TimeSpan length)

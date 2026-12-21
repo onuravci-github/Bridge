@@ -260,8 +260,10 @@ namespace Bridge
     }
     /// <summary>
     /// Shared copy-paste text. Each Bridge (or Kopru) listens on its Tailscale address only (traffic there is already authenticated
-    /// as one of the user's own devices). The PC you sit at pushes its clipboard when you go into the stream and pulls
-    /// the other PC's clipboard when you leave it, so Ctrl+C on one side and Ctrl+V on the other just work.
+    /// as one of the user's own devices). While a stream runs, the PC you sit at sends what is copied here at once and asks
+    /// the other PC every second whether something was copied there, so Ctrl+C on one side and Ctrl+V on the other just work.
+    /// The same question ("SYNC") tells the other PC who is connected to it. A peer older than 0.0.8 doesn't know SYNC:
+    /// its text is then compared instead.
     /// </summary>
     public class ClipSync : IDisposable
     {
@@ -285,10 +287,49 @@ namespace Bridge
         public ClipSync(Control ui)
         {
             this.ui = ui;
-            rebind = new System.Threading.Timer(_ => EnsureListening(), null, 2000, 30000);
+            rebind = new System.Threading.Timer(_ => EnsureListening(), null, 1000, 5000);
         }
 
+        // the clipboard itself (the self-test puts a pretend one here); ReadClip throws while another app holds it
+        public Func<uint> Seq = GetClipboardSequenceNumber;
+        public Func<string> ReadClip = () => Clipboard.ContainsText() ? Clipboard.GetText() : null;
+        public Action<string> WriteClip = t => Clipboard.SetText(t);
+
+        /// <summary>The PC that streams this one, as it last reported itself.</summary>
+        public class ViewerInfo { public string Ip, Name; public int IdleSeconds = -1; public DateTime Seen; }
+        volatile ViewerInfo viewer;
+        public ViewerInfo Viewer { get { return viewer; } }
+
+        void Saw(string ip, string name, int idle)
+        {
+            var old = viewer;
+            // an older Bridge only shows its address (when it hands over text): keep the name if it is the same PC
+            if (name == null && old != null && old.Ip == ip) { name = old.Name; idle = old.IdleSeconds; }
+            viewer = new ViewerInfo { Ip = ip, Name = name, IdleSeconds = idle, Seen = DateTime.Now };
+        }
+
+        int binding;
         void EnsureListening()
+        {
+            if (Interlocked.CompareExchange(ref binding, 1, 0) != 0) return;
+            try { Bind(); } finally { binding = 0; }
+        }
+
+#if LOCAL_TESTS
+        /// <summary>Self-test: listens on this loopback address (nothing else can reach it).</summary>
+        public void ListenForTest(string loopback)
+        {
+            listener = new TcpListener(IPAddress.Parse(loopback), Port);
+            listener.Start();
+            var l = listener;
+            new Thread(() => AcceptLoop(l)) { IsBackground = true }.Start();
+        }
+        static bool Allowed(string ip) { return Sys.IsTailscale(ip) || (Sys.Offline && ip.StartsWith("127.")); }
+#else
+        static bool Allowed(string ip) { return Sys.IsTailscale(ip); }
+#endif
+
+        void Bind()
         {
             if (stopped || Sys.Offline) return;   // self-test: never open the shared port (Kopru may hold it)
             var ip = Sys.LocalIPv4().FirstOrDefault(Sys.IsTailscale);
@@ -325,7 +366,7 @@ namespace Bridge
                 try
                 {
                     var remote = ((IPEndPoint)c.Client.RemoteEndPoint).Address.ToString();
-                    if (!Sys.IsTailscale(remote)) return;
+                    if (!Allowed(remote)) return;
                     c.ReceiveTimeout = c.SendTimeout = 5000;
                     var s = c.GetStream();
                     var r = new BinaryReader(s, Encoding.UTF8);
@@ -334,8 +375,20 @@ namespace Bridge
                     if (cmd == "PUT")
                     {
                         var text = ReadText(r);
-                        if (text != null) OnUi(() => SetClipboard(text));
-                        w.Write("OK");
+                        bool set = false;
+                        if (text != null) OnUi(() => set = SetClipboard(text));
+                        Saw(remote, null, -1);
+                        w.Write(set ? "OK" : "ERR");   // the sender tries again on ERR
+                    }
+                    else if (cmd == "SYNC")
+                    {
+                        var from = r.ReadString();
+                        int idle = r.ReadInt32();
+                        if (from.Length > 40) from = from.Substring(0, 40);
+                        Saw(remote, from, idle);
+                        uint seq = 0;
+                        OnUi(() => seq = CopiedHere());
+                        w.Write(seq);
                     }
                     else if (cmd == "PICK")
                     {
@@ -376,7 +429,9 @@ namespace Bridge
                     else if (cmd == "GET")
                     {
                         string text = null;
-                        OnUi(() => text = GetClipboard());
+                        bool read = false;
+                        OnUi(() => read = TryGetClipboard(out text));
+                        if (!read) return;      // another app holds it: no answer, the other PC asks again
                         WriteText(w, text ?? "");
                     }
                     w.Flush();
@@ -400,87 +455,243 @@ namespace Bridge
         static void WriteText(BinaryWriter w, string text)
         {
             var b = Encoding.UTF8.GetBytes(text);
-            if (b.Length > MaxBytes) b = new byte[0];
+            if (b.Length > MaxBytes) { Log.Write("clipboard: text too big to share (" + b.Length + " bytes)"); b = new byte[0]; }
             w.Write(b.Length);
             w.Write(b);
         }
 
         // ---- clipboard on the UI thread; other apps can hold it for a moment, so retry
-        static string GetClipboard()
+        /// <summary>False when another app kept the clipboard locked; text is null when there is no text on it.</summary>
+        bool TryGetClipboard(out string text)
         {
-            for (int i = 0; i < 5; i++)
+            text = null;
+            for (int i = 0; i < 6; i++)
             {
-                try { return Clipboard.ContainsText() ? Clipboard.GetText() : null; }
+                try { text = ReadClip(); return true; }
                 catch { Thread.Sleep(40); }
             }
-            return null;
+            return false;
         }
 
-        void SetClipboard(string text)
+        /// <summary>True when the text is on the clipboard now.</summary>
+        bool SetClipboard(string text)
         {
-            if (string.IsNullOrEmpty(text) || text == GetClipboard()) return;
-            for (int i = 0; i < 5; i++)
+            string now;
+            if (string.IsNullOrEmpty(text) || (TryGetClipboard(out now) && text == now)) return true;
+            for (int i = 0; i < 6; i++)
             {
-                try { Clipboard.SetText(text); lastSeq = GetClipboardSequenceNumber(); return; }
+                try { WriteClip(text); lastSeq = setSeq = Seq(); return true; }
                 catch { Thread.Sleep(40); }
             }
+            Log.Write("clipboard: another app keeps it locked");
+            return false;
+        }
+
+        uint lastSeq;          // clipboard state last sent to / received from the other PC
+        uint setSeq;           // clipboard state Bridge itself made (text from the other PC)
+        uint copiedSeq;        // clipboard state of the last copy made on this PC
+
+        /// <summary>Changes only when something was copied on this PC, not when Bridge put the other PC's text here.</summary>
+        uint CopiedHere()
+        {
+            var now = Seq();
+            if (now != setSeq) copiedSeq = now;
+            return copiedSeq;
         }
 
         // ---- the side you sit at
-        uint lastSeq;          // clipboard state last sent to / received from the other PC
-        string lastPulled;
+        string peer;                 // the PC being streamed
+        volatile string waiting;     // text it still has to get
+        readonly object sending = new object();
+        uint? peerSeq;               // its last known copy; null = not asked yet
+        bool oldPeer;                // it doesn't know SYNC (Bridge before 0.0.8, Kopru)
+        string oldPeerText, sentText;
+        int oldPeerTick, misses, polling;
+        volatile bool pollAgain;
+        /// <summary>The other PC's Bridge doesn't answer (closed there): said once per stream, on the UI thread.</summary>
+        public Action PeerSilent;
 
-        /// <summary>Going into the stream: hand over what was copied here since the last sync.</summary>
+        /// <summary>A stream to this PC begins.</summary>
+        public void StartPeer(string ip)
+        {
+            peer = ip; peerSeq = null; oldPeer = false; oldPeerText = null; sentText = null; misses = 0; waiting = null;
+            lastSeq = 0;             // whatever is on the clipboard here goes over once
+        }
+
+        /// <summary>Hands over what was copied here since the last time. Kept and tried again if the other PC doesn't take it.</summary>
         public void Push(string ip)
         {
             if (ip == null) return;
-            var seq = GetClipboardSequenceNumber();
+            var seq = Seq();
             if (seq == lastSeq) return;
-            var text = GetClipboard();
+            string text;
+            if (!TryGetClipboard(out text)) return;   // locked: the next poll tries again
             lastSeq = seq;
             if (string.IsNullOrEmpty(text)) return;
-            Task.Factory.StartNew(() =>
+            waiting = text;
+            Task.Factory.StartNew(() => SendWaiting(ip));
+        }
+
+        void SendWaiting(string ip)
+        {
+            lock (sending)
             {
+                var text = waiting;
+                if (text == null) return;
                 try
                 {
                     using (var c = Connect(ip))
                     {
-                        if (c == null) return;
+                        if (c == null) { Log.Write("clipboard push: no answer from " + ip); return; }
                         var s = c.GetStream();
                         var w = new BinaryWriter(s, Encoding.UTF8);
                         w.Write("PUT"); WriteText(w, text); w.Flush();
-                        new BinaryReader(s, Encoding.UTF8).ReadString();
+                        if (new BinaryReader(s, Encoding.UTF8).ReadString() != "OK") { Log.Write("clipboard push: refused"); return; }
                     }
+                    sentText = text;
+                    if (ReferenceEquals(waiting, text)) waiting = null;
                 }
                 catch (Exception ex) { Log.Write("clipboard push: " + ex.Message); }
-            });
+            }
         }
 
-        /// <summary>Leaving the stream: bring over what was copied on the other PC.</summary>
-        public void Pull(string ip)
+        /// <summary>
+        /// One round, about once a second during a stream (UI thread): sends what is still waiting, tells the other PC who is
+        /// connected and for how long nothing was done in the stream, and brings over what was copied there.
+        /// </summary>
+        public void Poll(string ip, int idleSeconds, bool share, bool now)
         {
             if (ip == null) return;
+            if (share) Push(ip);
+            if (Interlocked.CompareExchange(ref polling, 1, 0) != 0) { if (now) pollAgain = true; return; }
             Task.Factory.StartNew(() =>
             {
                 try
                 {
-                    using (var c = Connect(ip))
-                    {
-                        if (c == null) return null;
-                        var s = c.GetStream();
-                        var w = new BinaryWriter(s, Encoding.UTF8);
-                        w.Write("GET"); w.Flush();
-                        return ReadText(new BinaryReader(s, Encoding.UTF8));
-                    }
+                    PollOnce(ip, idleSeconds, share, now);
+                    if (pollAgain) { pollAgain = false; PollOnce(ip, idleSeconds, share, true); }
                 }
-                catch (Exception ex) { Log.Write("clipboard pull: " + ex.Message); return null; }
-            }).ContinueWith(t =>
-            {
-                var text = t.Result;
-                if (string.IsNullOrEmpty(text) || text == lastPulled) return;
-                lastPulled = text;
-                OnUi(() => { SetClipboard(text); if (Pulled != null) Pulled(text.Length); });
+                catch (Exception ex) { Log.Write("clipboard poll: " + ex.Message); }
+                finally { polling = 0; }
             });
+        }
+
+        void PollOnce(string ip, int idle, bool share, bool now)
+        {
+            if (share) SendWaiting(ip);
+            uint here = 0;
+            OnUi(() => here = Seq());
+            if (!oldPeer)
+            {
+                uint seq;
+                int answer = Sync(ip, idle, out seq);
+                if (answer == 0) { Missed(ip); return; }
+                misses = 0;
+                if (answer > 0)
+                {
+                    if (!share) return;
+                    if (peerSeq == null) { peerSeq = seq; return; }
+                    if (peerSeq == seq) return;
+                    var text = Get(ip);
+                    if (text == null) return;     // asked again next round
+                    peerSeq = seq;
+                    Take(text, here);
+                    return;
+                }
+                oldPeer = true;
+                Log.Write("clipboard: older Bridge on the other PC, comparing its text instead");
+            }
+            if (!share || (!now && oldPeerTick++ % 3 != 0)) return;
+            var t = Get(ip);
+            if (t == null) { Missed(ip); return; }
+            misses = 0;
+            bool first = oldPeerText == null, same = t == oldPeerText;
+            oldPeerText = t;
+            if (!first && !same && t != sentText) Take(t, here);
+        }
+
+        void Missed(string ip)
+        {
+            oldPeer = false;    // it may come back as a newer version
+            if (++misses != 3) return;
+            Log.Write("clipboard: Bridge on " + ip + " doesn't answer");
+            if (PeerSilent != null) OnUi(PeerSilent);
+        }
+
+        void Take(string text, uint here)
+        {
+            if (text.Length == 0) return;     // a picture or a file was copied there
+            OnUi(() =>
+            {
+                if (Seq() != here) return;    // something newer was copied here meanwhile
+                var before = here;
+                if (SetClipboard(text) && Seq() != before && Pulled != null) Pulled(text.Length);
+            });
+        }
+
+        /// <summary>1 = answered, 0 = not reachable, -1 = reachable but too old for SYNC (it closes without an answer).</summary>
+        static int Sync(string ip, int idle, out uint seq)
+        {
+            seq = 0;
+            try
+            {
+                using (var c = Connect(ip))
+                {
+                    if (c == null) return 0;
+                    var s = c.GetStream();
+                    var w = new BinaryWriter(s, Encoding.UTF8);
+                    w.Write("SYNC"); w.Write(Sys.MachineName); w.Write(idle); w.Flush();
+                    seq = new BinaryReader(s, Encoding.UTF8).ReadUInt32();
+                    return 1;
+                }
+            }
+            catch (EndOfStreamException) { return -1; }
+            catch (IOException ex)
+            {
+                // an old peer closes with our name still unread: Windows then resets the connection
+                var se = ex.InnerException as SocketException;
+                return se != null && se.SocketErrorCode == SocketError.ConnectionReset ? -1 : 0;
+            }
+            catch { return 0; }
+        }
+
+        static string Get(string ip)
+        {
+            try
+            {
+                using (var c = Connect(ip))
+                {
+                    if (c == null) return null;
+                    var s = c.GetStream();
+                    var w = new BinaryWriter(s, Encoding.UTF8);
+                    w.Write("GET"); w.Flush();
+                    return ReadText(new BinaryReader(s, Encoding.UTF8));
+                }
+            }
+            catch (Exception ex) { Log.Write("clipboard pull: " + ex.Message); return null; }
+        }
+
+        /// <summary>
+        /// The line speed, measured again when it looks too low for the wanted picture: right after Windows starts or
+        /// Tailscale wakes up the first seconds go over a slow relay (1 Mbps measured on a 100 Mbps line).
+        /// </summary>
+        public static int MeasureBest(string ip, int neededKbps)
+        {
+            return Best(() => MeasureKbps(ip), neededKbps, 1000);
+        }
+
+        public static int Best(Func<int> measure, int neededKbps, int pauseMs)
+        {
+            int best = measure();
+            for (int i = 0; i < 2 && best > 0 && best * 0.7 < neededKbps; i++)
+            {
+                Thread.Sleep(pauseMs);
+                int next = measure();
+                bool rising = next > best * 1.3;
+                best = Math.Max(best, next);
+                if (!rising) break;      // the same again: the line really is that slow
+            }
+            return best;
         }
 
         /// <summary>
