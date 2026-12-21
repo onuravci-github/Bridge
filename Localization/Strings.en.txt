@@ -285,3 +285,15 @@ upd.later=Later
 upd.skip=Skip this version
 upd.launchfail=The update couldn't be started. Try again later.
 set.advanced=Advanced
+
+# ---- Creaps (Settings footer, tray): Creaps Hub, feedback mail, coffee
+creaps.hub.open=Open Creaps Hub
+creaps.hub.install=Install Creaps Hub
+creaps.hub.tip=Creaps Hub keeps all Creaps apps in one place: install, update and open them.
+creaps.hub.installing=Installing Creaps Hub... {0}
+creaps.hub.failed=Creaps Hub couldn't be installed. Check your internet connection and try again.
+creaps.hub.openfail=Creaps Hub couldn't be opened.
+creaps.feedback=Send feedback
+creaps.feedback.tip=Opens a ready mail to the developer: ideas, bugs, questions.
+creaps.coffee=Buy me a coffee
+creaps.coffee.tip=Like Bridge? A coffee helps keep it going.

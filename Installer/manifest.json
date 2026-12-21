@@ -4,7 +4,7 @@
 {
   "id": "Creaps.Bridge",
   "name": "Bridge",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "exe": "Bridge.exe",
   "description": {
     "en": "Use your other Windows PC as if you were sitting at it.",

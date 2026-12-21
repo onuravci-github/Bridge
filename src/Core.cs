@@ -157,6 +157,12 @@ namespace Bridge
 
         static string FilePath { get { return Path.Combine(Dir, "config.json"); } }
 
+        /// <summary>True once any settings file exists (Bridge's own, or Kopru's copied over): the user is not new.</summary>
+        public static bool FileExists
+        {
+            get { try { return File.Exists(FilePath); } catch { return false; } }
+        }
+
         /// <summary>The saved language, read before the rest of the settings (null = none saved).</summary>
         public static string PeekLanguage()
         {
@@ -266,7 +272,20 @@ namespace Bridge
 
     public static class Sys
     {
-        public const string Version = "0.0.5";
+        /// <summary>"0.0.6": read from AssemblyInfo.cs (AssemblyInformationalVersion), so there is one place to bump.</summary>
+        public static readonly string Version = ReadVersion();
+
+        static string ReadVersion()
+        {
+            try
+            {
+                var a = (System.Reflection.AssemblyInformationalVersionAttribute)Attribute.GetCustomAttribute(
+                    typeof(Sys).Assembly, typeof(System.Reflection.AssemblyInformationalVersionAttribute));
+                if (a != null && !string.IsNullOrEmpty(a.InformationalVersion)) return a.InformationalVersion;
+            }
+            catch { }
+            return "0.0.0";
+        }
         public const string AppId = "Creaps.Bridge";   // single-instance mutex, Run value name, installer AppId
         public const int SetupLevelNeeded = 4;  // bump when the elevated setup gains a step existing installs need
         // Wire identifiers shared with Kopru 3.5 (the app Bridge replaces). They stay Turkish-derived on purpose and must

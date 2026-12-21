@@ -285,3 +285,15 @@ upd.later=Sonra
 upd.skip=Bu sürümü atla
 upd.launchfail=Güncelleme başlatılamadı. Sonra tekrar dene.
 set.advanced=Gelişmiş
+
+# ---- Creaps (Ayarlar alt kısmı, tepsi): Creaps Hub, geri bildirim maili, kahve
+creaps.hub.open=Creaps Hub'ı aç
+creaps.hub.install=Creaps Hub'ı kur
+creaps.hub.tip=Creaps Hub tüm Creaps uygulamalarını tek yerde toplar: kur, güncelle, aç.
+creaps.hub.installing=Creaps Hub kuruluyor... {0}
+creaps.hub.failed=Creaps Hub kurulamadı. İnternet bağlantını kontrol edip tekrar dene.
+creaps.hub.openfail=Creaps Hub açılamadı.
+creaps.feedback=Geri bildirim gönder
+creaps.feedback.tip=Geliştiriciye hazır bir mail açar: öneri, hata, soru.
+creaps.coffee=Bana bir kahve ısmarla
+creaps.coffee.tip=Bridge'i sevdin mi? Bir kahve, geliştirmeye devam etmeme yardım eder.

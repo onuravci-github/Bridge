@@ -186,6 +186,16 @@ namespace Bridge
             }
             m.Items.Add(Loc.T("tray.open"), null, delegate { ShowFromTray(); });
             if (!locked) m.Items.Add(Loc.T("main.lock"), null, delegate { Lock(); });
+            m.Items.Add(new ToolStripSeparator());
+            var hub = m.Items.Add(CreapsExtras.HubText(), null, delegate
+            {
+                CreapsExtras.HubClicked(this, null, error =>
+                {
+                    if (error != null) Notifier.Show(new Note { Kind = NoteKind.Warning, Title = "Creaps Hub", Text = error });
+                });
+            });
+            hub.Enabled = !CreapsExtras.HubBusy;
+            hub.ForeColor = hub.Enabled ? Theme.Text : Theme.Muted;
             m.Items.Add(Loc.T("tray.exit"), null, delegate { ExitApp(); });
         }
 
@@ -1138,6 +1148,18 @@ namespace Bridge
         static string ShowEventName { get { return ShowEvent; } }
         static string QuitEventName { get { return QuitEvent; } }
 
+        /// <summary>
+        /// First start on this PC: start with Windows (quietly, in the tray: the Run value carries --tray) and keep running in
+        /// the tray when closed (AppConfig's default). Only for a brand-new user; an existing choice is never changed.
+        /// Both stay switchable in Settings.
+        /// </summary>
+        static void FirstRunDefaults()
+        {
+            if (Sys.Offline) return;
+            Sys.AutoStart = true;
+            Log.Write("first run: start with Windows on (in the tray)");
+        }
+
         [STAThread]
         static int Main(string[] args)
         {
@@ -1229,11 +1251,14 @@ namespace Bridge
                 if (cfg != null && handedPw != null && cfg.CheckPassword(handedPw)) { pw = handedPw; locked = false; }
                 else if (cfg == null)
                 {
+                    // No settings file at all (not even Kopru's) = a brand-new user. Looked at before the setup saves one.
+                    bool brandNew = !AppConfig.FileExists;
                     using (var s = new SetupForm())
                     {
                         if (s.ShowDialog() != DialogResult.OK) return 0;
                         cfg = s.Result; pw = s.Password; locked = false; trayStart = false;
                     }
+                    if (brandNew) FirstRunDefaults();
                 }
                 else if (!trayStart)
                 {

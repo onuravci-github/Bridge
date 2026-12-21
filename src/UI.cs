@@ -680,10 +680,42 @@ namespace Bridge
             var pw = FootLink(Loc.T("pwc.title"));
             pw.LinkClicked += delegate { using (var f = new PasswordForm(cfg)) if (f.ShowDialog(this) == DialogResult.OK) main.Password = f.NewPassword; };
             foot.Controls.Add(pw);
+            // ---- Creaps: Creaps Hub · Send feedback, and on the right the coffee button (hidden until it is switched on)
+            var creaps = new FlowLayoutPanel { AutoSize = true, WrapContents = false, BackColor = Theme.Bg, Margin = Padding.Empty, Padding = Padding.Empty };
+            var hub = FootLink(CreapsExtras.HubText());
+            hub.Enabled = !CreapsExtras.HubBusy;
+            tip.SetToolTip(hub, Loc.T("creaps.hub.tip"));
+            hub.LinkClicked += delegate
+            {
+                hub.Enabled = false;
+                CreapsExtras.HubClicked(this, msg => { status.Text = msg; }, error =>
+                {
+                    hub.Text = CreapsExtras.HubText();
+                    hub.Enabled = !CreapsExtras.HubBusy;
+                    status.Text = error ?? "";
+                });
+            };
+            creaps.Controls.Add(hub);
+            creaps.Controls.Add(Dot());
+            var feedback = FootLink(Loc.T("creaps.feedback"));
+            tip.SetToolTip(feedback, Loc.T("creaps.feedback.tip"));
+            feedback.LinkClicked += delegate { CreapsExtras.SendFeedback(); };
+            creaps.Controls.Add(feedback);
+            var coffee = new CoffeeButton(Loc.T("creaps.coffee")) { Visible = CreapsExtras.CoffeeVisible };
+            tip.SetToolTip(coffee, Loc.T("creaps.coffee.tip"));
+            coffee.Click += delegate { CreapsExtras.OpenCoffee(); };
+
             var footBox = new Panel { Width = Theme.P(456), BackColor = Theme.Bg };
-            line.Top = 0; foot.Location = new Point(left, Theme.P(12)); status.Location = new Point(left, Theme.P(36));
-            footBox.Controls.AddRange(new Control[] { line, foot, status });
-            footBox.Height = Theme.P(58);
+            line.Top = 0; foot.Location = new Point(left, Theme.P(12));
+            creaps.Location = new Point(left, Theme.P(38));
+            int fy = Theme.P(64);
+            // the coffee button sits at the right end of the Creaps row; on its own line below if the texts are too long
+            if (creaps.PreferredSize.Width + Theme.P(16) + coffee.Width <= rowW)
+                coffee.Location = new Point(left + rowW - coffee.Width, Theme.P(38) + (creaps.PreferredSize.Height - coffee.Height) / 2);
+            else if (coffee.Visible) { coffee.Location = new Point(left - Theme.P(1), fy - Theme.P(2)); fy += coffee.Height + Theme.P(6); }
+            status.Location = new Point(left, fy);
+            footBox.Controls.AddRange(new Control[] { line, foot, creaps, coffee, status });
+            footBox.Height = fy + Theme.P(22);
             Controls.Add(footBox);
             footer = footBox;
             ShowAdvanced(false);
