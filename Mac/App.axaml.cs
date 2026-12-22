@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
 using Avalonia.Threading;
@@ -12,21 +13,35 @@ public partial class App : Application
     MainWindow main;
     TrayIcon tray;
 
-    readonly NativeMenuItem menuSettings = new(), menuUpdates = new(), menuHelp = new();
+    /// <summary>⌘ (Ctrl in the preview on Windows).</summary>
+    public static KeyModifiers Command => Ui.CmdKey;
+    readonly Dictionary<string, NativeMenuItem> named = new();
 
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
         // the app's own menu at the top left of the screen. Avalonia looks for it only once, right after this method; later it would
         // show "About Avalonia" instead. The object stays the same, only its texts change with the language
-        menuSettings.Click += (_, _) => { main?.BringUp(); main?.ShowSettings(); };
-        menuUpdates.Click += (_, _) => main?.CheckFromMenu();
-        menuHelp.Click += (_, _) => { main?.BringUp(); main?.ShowHelp(); };
-        MenuTexts();
-        NativeMenu.SetMenu(this, new NativeMenu { menuSettings, menuUpdates, menuHelp });
+        NativeMenuItem I(string key, KeyGesture gesture, Action act) { var i = Item(null, act); i.Gesture = gesture; named[key] = i; return i; }
+        NativeMenu.SetMenu(this, new NativeMenu
+        {
+            I("mac.bar.about", null, MacSys.ShowAbout), new NativeMenuItemSeparator(),
+            I("mac.tray.settings", new KeyGesture(Key.OemComma, Command), () => { main?.BringUp(); main?.ShowSettings(); }), I("mac.bar.check", null, () => main?.CheckFromMenu()),
+        });
+        NameMenu();
     }
 
-    void MenuTexts() { menuSettings.Header = Loc.T("mac.tray.settings"); menuUpdates.Header = Loc.T("upd.check"); menuHelp.Header = Loc.T("mac.help"); }
+    /// <summary>Avalonia adds Services, Hide, Hide Others, Show All and Quit to the same menu, always in English: found once, then named like the rest.</summary>
+    public void NameMenu()
+    {
+        foreach (var i in NativeMenu.GetMenu(this).Items.OfType<NativeMenuItem>())
+        {
+            string key = i.Header switch { "Services" => "mac.bar.services", "Hide Bridge" => "mac.bar.hide", "Hide Others" => "mac.bar.hideothers", "Show All" => "mac.bar.showall", "Quit" or "Quit Bridge" => "tray.exit", _ => null };
+            if (key == null || !named.TryAdd(key, i)) continue;
+            if (key == "mac.bar.hideothers") i.Gesture = new KeyGesture(Key.H, KeyModifiers.Meta | KeyModifiers.Alt);   // Avalonia gives it ⌥⌘Q
+        }
+        foreach (var (key, i) in named) i.Header = Loc.T(key);
+    }
 
     public override void OnFrameworkInitializationCompleted()
     {
@@ -49,6 +64,7 @@ public partial class App : Application
             if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime act) act.Activated += (_, e) => { if (e.Kind == ActivationKind.Reopen) main.BringUp(); };
             life.ShutdownRequested += (_, e) => main.Quitting();
         }
+        Dispatcher.UIThread.Post(NameMenu);   // Avalonia has added its own items by now
         base.OnFrameworkInitializationCompleted();
     }
 
@@ -64,7 +80,11 @@ public partial class App : Application
     void BuildMenu()
     {
         trayMenu.Items.Clear();
-        foreach (var (text, act) in main.MenuItems()) if (text == null) trayMenu.Add(new NativeMenuItemSeparator()); else trayMenu.Add(Item(text, act));
+        foreach (var (text, act, keys) in main.MenuItems())
+        {
+            if (text == null) { trayMenu.Add(new NativeMenuItemSeparator()); continue; }
+            var i = Item(text, act); i.Gesture = keys; trayMenu.Add(i);   // the keys stand in their own column
+        }
         if (tray == null)
         {
             using var s = AssetLoader.Open(new Uri("avares://Bridge/Assets/menubar.png"));
@@ -74,6 +94,6 @@ public partial class App : Application
             TrayIcon.SetIcons(this, new TrayIcons { tray });
         }
         tray.ToolTipText = main.StatusLine;
-        MenuTexts();
+        NameMenu();
     }
 }

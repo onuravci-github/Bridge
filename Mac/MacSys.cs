@@ -222,6 +222,18 @@ public static unsafe class MacSys
         Try(() => ObjC.Pool(() => ObjC.Is(ObjC.Call(ObjC.Class("NSApplication"), "sharedApplication"), "setActivationPolicy:", on ? 0 : 1)), false);
     }
 
+    /// <summary>The system's own About window: icon, version and copyright from Info.plist.</summary>
+    public static void ShowAbout()
+    {
+        if (!Mac) return;
+        Try(() => ObjC.Pool(() =>
+        {
+            var app = ObjC.Call(ObjC.Class("NSApplication"), "sharedApplication");
+            ObjC.Call(app, "activateIgnoringOtherApps:", 1);
+            return ObjC.Call(app, "orderFrontStandardAboutPanel:", IntPtr.Zero);
+        }), IntPtr.Zero);
+    }
+
     /// <summary>macOS' own file window, for the moments Bridge's window is hidden (during a stream). Files and folders, several at once.</summary>
     public static string[] PickFiles(string title)
     {

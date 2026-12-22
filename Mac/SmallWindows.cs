@@ -48,7 +48,7 @@ public abstract class FloatWindow : Window
 /// <summary>Thin row of icons during a stream. Choices open inside the panel itself, so nothing can end up behind the picture.</summary>
 public sealed class StreamPanel : FloatWindow
 {
-    readonly MainWindow main; readonly StackPanel options = Ui.Col(1); readonly TextBlock hint = Ui.Text("", 11.5, "TextDim", margin: new Thickness(10, 2, 10, 4));
+    readonly MainWindow main; readonly StackPanel options = Ui.Col(1); readonly TextBlock hint = Ui.Text("", 12, "TextDim", margin: new Thickness(10, 2, 10, 4));
     string open, title;
 
     public StreamPanel(MainWindow main, Action back)
@@ -158,19 +158,24 @@ public sealed class StatsWindow : FloatWindow
 /// <summary>Small box while files go out: name, bar, speed, time left. Doesn't take the focus from the stream.</summary>
 public sealed class TransferWindow : FloatWindow
 {
+    static readonly List<TransferWindow> open = new();
+    /// <summary>What the boxes on screen need at the bottom right; notifications go above them.</summary>
+    public static double Room => open.Sum(w => w.Height - 2 * Shadow + 10);
     public Action Cancelled;
-    readonly TextBlock title, file = Ui.Text(" ", 12.5, "TextDim"), info = Ui.Text(" ", 12, "TextDim");
+    readonly TextBlock title, file = Ui.Text(" ", 13, "TextDim"), info = Ui.Text(" ", 12, "TextDim");
     readonly ProgressBar bar = new() { Minimum = 0, Maximum = 1, Margin = new Thickness(0, 4) };
     readonly Stopwatch clock = Stopwatch.StartNew(); long lastShown = -1000; bool finished;
 
     public TransferWindow(string target)
     {
-        title = Ui.Text(Loc.F("files.sending", target), 13.5, weight: FontWeight.SemiBold);
-        var close = Ui.Button("\uE711", null, () => { if (!finished) Cancelled?.Invoke(); Close(); }, "icon"); close.Width = close.Height = 26;
+        title = Ui.Text(Loc.F("files.sending", target), 13, weight: FontWeight.SemiBold);
+        var close = Ui.Button("\uE711", null, () => { if (!finished) Cancelled?.Invoke(); Close(); }, "icon"); close.Width = close.Height = 28; ((GlyphIcon)close.Content).Size = 13;
         Box.Padding = new Thickness(16, 10, 10, 12); Box.Width = 350;
         Box.Child = Ui.Col(3, Ui.Grid("*,Auto", "Auto", (title, 0, 0), (close, 1, 0)), file, bar, info);
         foreach (var c in new Control[] { file, bar, info }) c.Margin = new Thickness(c.Margin.Left, c.Margin.Top, 6, c.Margin.Bottom);
         Fit();
+        Opened += (_, _) => { open.Add(this); All(); }; Closed += (_, _) => { open.Remove(this); All(); };
+        static void All() { foreach (var w in open) w.Place(); NoteWindow.Restack(); }
     }
 
     static string Size(long b) => b >= 1L << 30 ? (b / (double)(1L << 30)).ToString("0.0", Loc.Culture) + " GB" : b >= 1L << 20 ? (b / (double)(1L << 20)).ToString("0.0", Loc.Culture) + " MB" : Math.Max(1, b / 1024) + " KB";
@@ -208,12 +213,12 @@ public sealed class TransferWindow : FloatWindow
         Fit(); Place();
     }
 
-    protected override void Place() => Corner(true, true, 16, 16);
+    protected override void Place() { int i = Math.Max(0, open.IndexOf(this)); Corner(true, true, 16, 16 + open.Take(i).Sum(w => w.Height - 2 * Shadow + 10)); }
 }
 
 /// <summary>
-/// Bridge's notifications in the Mac's place for them: top right, below the menu bar. They never take the focus, stack, wait while
-/// the mouse is on them and go away by themselves.
+/// Bridge's notifications: bottom right, above the Dock, like those of the other Creaps apps. They never take the focus, stack, wait
+/// while the mouse is on them and go away by themselves.
 /// </summary>
 public sealed class NoteWindow : FloatWindow
 {
@@ -242,16 +247,16 @@ public sealed class NoteWindow : FloatWindow
         }
         else
         {
-            var close = Ui.Button("\uE711", null, () => Dismiss(), "icon"); close.Width = close.Height = 24; close.VerticalAlignment = VerticalAlignment.Top;
+            var close = Ui.Button("\uE711", null, () => Dismiss(), "icon"); close.Width = close.Height = 28; ((GlyphIcon)close.Content).Size = 13; close.Foreground = Ui.Res("TextDim"); close.VerticalAlignment = VerticalAlignment.Top;
             var text = Ui.Col(3, Ui.Text(n.Title, 14, weight: FontWeight.SemiBold, wrap: true));
-            if (!string.IsNullOrEmpty(n.Text)) { var t = Ui.Text(n.Text, 12.5, "TextDim", wrap: true); t.MaxLines = 3; t.TextTrimming = TextTrimming.CharacterEllipsis; text.Children.Add(t); }
+            if (!string.IsNullOrEmpty(n.Text)) { var t = Ui.Text(n.Text, 13, "TextDim", wrap: true); t.MaxLines = 3; t.TextTrimming = TextTrimming.CharacterEllipsis; text.Children.Add(t); }
             if (n.Buttons.Count > 0)
             {
                 var row = new WrapPanel { Margin = new Thickness(0, 9, 0, 0) };
                 foreach (var nb in n.Buttons) { var b = Ui.Button(null, nb.Text, () => Run(nb.Run), nb.Primary ? "accent" : ""); b.Height = 30; b.Margin = new Thickness(0, 0, 8, 4); row.Children.Add(b); }
                 text.Children.Add(row);
             }
-            var head = Ui.Row(7, new Image { Source = Pictures.App, Width = 17, Height = 17 }, Ui.Text("Bridge", 11.5, "TextDim", FontWeight.SemiBold));
+            var head = Ui.Row(7, new Image { Source = Pictures.App, Width = 17, Height = 17 }, Ui.Text("Bridge", 12, "TextDim", FontWeight.SemiBold));
             var g = Ui.Grid("Auto,*,Auto", "Auto,Auto", (Badge(40), 0, 1), (text, 1, 1), (close, 2, 0)); Grid.SetColumnSpan(head, 2); g.Children.Add(head); Grid.SetColumnSpan(text, 2);
             g.ColumnSpacing = 12; g.RowSpacing = 7; g.Margin = new Thickness(14, 9, 10, 14);
             Box.Width = 372; Box.Child = new Panel { Children = { g, new Border { ClipToBounds = true, CornerRadius = new CornerRadius(0, 0, 11, 11), VerticalAlignment = VerticalAlignment.Bottom, Height = 11, Child = life } } }; Fit();
@@ -281,13 +286,13 @@ public sealed class NoteWindow : FloatWindow
         shown.Remove(this); Restack(); if (leave >= 1) { tick.Stop(); Close(); }
     }
 
-    static void Restack() { foreach (var w in shown) w.Place(); }
+    public static void Restack() { foreach (var w in shown) w.Place(); }
 
-    /// <summary>Newest at the top, the older ones below it.</summary>
+    /// <summary>Newest at the bottom, the older ones above it; files being sent stay below them all.</summary>
     protected override void Place()
     {
         int i = shown.IndexOf(this); if (i < 0) return;
-        Corner(true, false, 14, 12 + shown.Skip(i + 1).Sum(w => w.Height - 2 * Shadow + 10));
+        Corner(true, true, 16, 16 + TransferWindow.Room + shown.Skip(i + 1).Sum(w => w.Height - 2 * Shadow + 10));
     }
 
     void Step()

@@ -24,6 +24,7 @@ namespace Bridge;
 ///   --interop=folder           against the released Windows sources (folder from Tests\Mac\build-host.sh; Windows only)
 ///   --part=name / --part=-name only that section / all others (to run parts at the same time)
 ///   --start=folder             the whole app starts, is locked and unlocked, closed, opened from the menu bar and ended
+///   --live=folder              on a real Mac with a screen: menus, their keys, the window, pictures of the desktop
 ///   --shots=folder --lang=tr   pictures of every screen
 /// </summary>
 static class MacTests
@@ -37,16 +38,17 @@ static class MacTests
         code = 0; string V(string k) => args.FirstOrDefault(a => a.StartsWith(k))?[k.Length..];
         var tool = Environment.GetEnvironmentVariable("BRIDGE_TEST_TOOL");
         if (tool != null && args.Length > 0 && args[0] is "pair" or "stream" or "file" or "status") { code = Tool(tool, args); return true; }
-        string test = V("--test="), interop = V("--interop="), shots = V("--shots="), start = V("--start=");
-        if (test == null && interop == null && shots == null && start == null) return false;
-        var box = Path.GetFullPath(test ?? shots ?? start ?? Path.Combine(Path.GetTempPath(), "bridge-interop-" + Environment.ProcessId));
+        string test = V("--test="), interop = V("--interop="), shots = V("--shots="), start = V("--start="), live = V("--live=");
+        if (test == null && interop == null && shots == null && start == null && live == null) return false;
+        var box = Path.GetFullPath(test ?? shots ?? start ?? live ?? Path.Combine(Path.GetTempPath(), "bridge-interop-" + Environment.ProcessId));
         if (Directory.Exists(box) && Directory.EnumerateFileSystemEntries(box).Any()) { Console.WriteLine("The folder must be new or empty: " + box); code = 2; return true; }
         Directory.CreateDirectory(box);
         Eq("Sunshine's ports", (47989, 47990), (Sys.StreamPort, Sys.WebPort)); (Sys.StreamPort, Sys.WebPort) = (37989, 37990);   // a real Sunshine may run here
         Environment.SetEnvironmentVariable("CREAPS_DATA_DIR", Path.Combine(box, "data"));   // never the real settings, never the real keychain
         part = V("--part="); Sys.Offline = true; Loc.Init(V("--lang=") ?? "en");
+        if (live != null) { code = Live(box); return true; }
         if (start != null) { try { Start(); } catch (Exception e) { Check("no exception", false, e); } Console.WriteLine($"{ok} passed, {fail} failed"); code = fail == 0 ? 0 : 1; return true; }
-        AppBuilder.Configure<App>().UseSkia().UseHarfBuzz().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
+        AppBuilder.Configure<App>().UseSkia().UseHarfBuzz().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).WithBridgeFont().SetupWithoutStarting();
         try { if (test != null) Engine(box); else if (interop != null) Interop(box, interop); else Shots(box, V("--lang=") ?? "en"); }
         catch (Exception e) { Check("no exception", false, e); }
         Console.WriteLine($"{ok} passed, {fail} failed"); code = fail == 0 ? 0 : 1;
@@ -57,9 +59,9 @@ static class MacTests
     static void Start()
     {
         var life = new Avalonia.Controls.ApplicationLifetimes.ClassicDesktopStyleApplicationLifetime { Args = Array.Empty<string>() }; bool ended = false; life.Exit += (_, _) => ended = true;
-        AppBuilder.Configure<App>().UseSkia().UseHarfBuzz().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithLifetime(life); Pump(0.5);
+        AppBuilder.Configure<App>().UseSkia().UseHarfBuzz().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).WithBridgeFont().SetupWithLifetime(life); Pump(0.5);
         var app = (App)Application.Current; var w = life.Windows.OfType<MainWindow>().Single(); Check("window open", w.IsVisible); var icon = TrayIcon.GetIcons(app)?.SingleOrDefault(); var menu = app.TrayMenu; int locked = menu.Items.Count;
-        Check("menu bar icon with its menu", icon != null && icon.Menu == menu && locked > 1, locked); Check("the app's own menu", NativeMenu.GetMenu(app)?.Items.Count == 3);
+        Check("menu bar icon with its menu", icon != null && icon.Menu == menu && locked > 1, locked); Check("the app's own menu", NativeMenu.GetMenu(app)?.Items.Count == 4); Menus(app, w);
         foreach (var t in w.GetVisualDescendants().OfType<TextBox>()) t.Text = "test1234"; w.GetVisualDescendants().OfType<Button>().First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == Loc.T("setup.go"))).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Pump(0.2);
         Check("unlocked: new items, still the same menu", !w.Locked && menu.Items.Count > locked && icon.Menu == menu, menu.Items.Count); w.Lock(); Pump(0.1); Check("locked again: still the same menu", icon.Menu == menu && menu.Items.Count == locked);
         w.Close(); Pump(0.2); Check("closed: goes on in the menu bar", !w.IsVisible && !ended); void Click(string text) => ((INativeMenuItemExporterEventsImplBridge)menu.Items.OfType<NativeMenuItem>().First(i => i.Header == text)).RaiseClicked(); Click(Loc.T("tray.open")); Pump(0.2); Check("opens again from the menu bar", w.IsVisible); Click(Loc.T("tray.exit")); Check("quits", ended);
@@ -450,6 +452,93 @@ static class MacTests
 
     static string AskPlain(this Host h, string line) => h.Ask(line);
 
+    // ---------- how it looks and behaves on a Mac (_Brand\MAC-UI.md) ----------
+
+    static double Light(Avalonia.Media.Color c) { double F(byte b) { double x = b / 255.0; return x <= .03928 ? x / 12.92 : Math.Pow((x + .055) / 1.055, 2.4); } return .2126 * F(c.R) + .7152 * F(c.G) + .0722 * F(c.B); }
+
+    /// <summary>What can be measured on every screen: nothing to read below 12, nothing cut off, nothing to click below 28 x 28, enough contrast.</summary>
+    static void Look(string screen, TopLevel top) { var bad = Faults(top); Check($"{screen}: readable, whole, large enough, enough contrast", bad.Count == 0, bad.Count == 0 ? null : string.Join(" | ", bad)); }
+
+    static List<string> Faults(TopLevel top)
+    {
+        var small = new List<string>(); var cut = new List<string>(); var tiny = new List<string>(); var pale = new List<string>();
+        foreach (var v in top.GetVisualDescendants().Where(v => v.IsEffectivelyVisible))
+        {
+            if (v is TextBlock { Text.Length: > 0 } t && t.Text.Trim().Length > 0)
+            {
+                string s = t.Text.Length > 30 ? t.Text[..30] : t.Text;
+                if (t.FontSize < 12) small.Add(s + " " + t.FontSize); if (t.TextLayout.TextLines.Any(l => l.HasCollapsed)) cut.Add(s);
+                if (t.IsEffectivelyEnabled && t.Foreground is Avalonia.Media.ISolidColorBrush f)
+                {
+                    var bg = t.GetVisualAncestors().Select(a => a switch { Border b => b.Background, Panel p => p.Background, Avalonia.Controls.Presenters.ContentPresenter p => p.Background, Avalonia.Controls.Primitives.TemplatedControl c => c.Background, _ => null }).Select(b => b is Avalonia.Media.IGradientBrush g ? g.GradientStops[^1].Color : (b as Avalonia.Media.ISolidColorBrush)?.Color).FirstOrDefault(c => c is { A: 255 });
+                    if (bg != null) { double a = Light(f.Color), b = Light(bg.Value), k = (Math.Max(a, b) + .05) / (Math.Min(a, b) + .05); if (k < (t.FontSize >= 18 || t.FontWeight >= Avalonia.Media.FontWeight.SemiBold ? 3 : 4.5) - .01) pale.Add($"{s} {k:0.0}"); }
+                }
+            }
+            if (v is Button or CheckBox or ComboBox or ListBoxItem or MenuItem && v is not RepeatButton && v is Control { IsHitTestVisible: true } c2 && (c2.Bounds.Width < 28 || c2.Bounds.Height < 28)) tiny.Add($"{v.GetType().Name} {(c2 as ContentControl)?.Content} {c2.Bounds.Width:0}x{c2.Bounds.Height:0}");
+        }
+return small.Select(x => "small: " + x).Concat(cut.Select(x => "cut: " + x)).Concat(tiny.Select(x => "tiny: " + x)).Concat(pale.Select(x => "pale: " + x)).Distinct().ToList();
+    }
+
+    static string Names(IEnumerable<NativeMenuItemBase> items) => string.Join(" | ", items.OfType<NativeMenuItem>().Where(i => i is not NativeMenuItemSeparator).Select(i => i.Header));
+
+    /// <summary>All menus in one language, also the items Avalonia adds in English (put in by hand where there is no Mac).</summary>
+    static void Menus(App app, MainWindow w)
+    {
+        var bar = NativeMenu.GetMenu(app); if (!bar.Items.OfType<NativeMenuItem>().Any(i => i.Header == "Services")) foreach (var h in new[] { "Services", "Hide Bridge", "Hide Others", "Show All", "Quit" }) bar.Add(new NativeMenuItem(h));
+        var tops = NativeMenu.GetMenu(w).Items.OfType<NativeMenuItem>().ToList(); var was = Loc.Lang;
+        foreach (var (l, first, second) in new[] { ("tr", "Bridge Hakkında | Ayarlar… | Güncellemeleri Denetle… | Servisler | Bridge'i Gizle | Diğerlerini Gizle | Tümünü Göster | Bridge'den çık", "Dosya | Düzen | Pencere | Yardım"), ("en", "About Bridge | Settings… | Check for Updates… | Services | Hide Bridge | Hide Others | Show All | Quit Bridge", "File | Edit | Window | Help") })
+        { Loc.Init(l); app.NameMenu(); w.NameBar(); Eq("app menu, " + l, first, Names(bar.Items)); Eq("window menus, " + l, second, Names(tops)); }
+        Loc.Init(was); app.NameMenu(); w.NameBar();
+        var keys = tops.SelectMany(t => t.Menu.Items).Concat(bar.Items).OfType<NativeMenuItem>().Where(i => i.Gesture != null).Select(i => i.Gesture.ToString()).ToList(); Check("no key twice", keys.Count == keys.Distinct().Count() && keys.Count >= 10, string.Join(" ", keys));
+        Check("locked: adding a computer is off", !tops[0].Menu.Items.OfType<NativeMenuItem>().First().IsEnabled);
+    }
+
+    /// <summary>Return and Esc in cards, and the usual keys, as they work without the menu bar.</summary>
+    static void Keys(MainWindow w)
+    {
+        var cmd = OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control; void K(Key k, PhysicalKey p, RawInputModifiers m = 0) { w.KeyPress(k, m, p, null); Pump(0.05); } int Cards() => ((System.Collections.ICollection)typeof(MainWindow).GetField("cards", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(w)).Count;
+        var a = w.Ask("?", null, "Delete", danger: true); K(Key.Return, PhysicalKey.Enter); Check("can't be undone: Return does nothing", !a.IsCompleted && Cards() == 1); K(Key.Escape, PhysicalKey.Escape); Check("Esc cancels", a.IsCompleted && !a.Result && Cards() == 0);
+        a = w.Ask("?", null, "Go"); K(Key.Return, PhysicalKey.Enter); Check("Return presses the action", a.IsCompleted && a.Result && Cards() == 0);
+        K(Key.OemComma, PhysicalKey.Comma, cmd); Check("⌘, opens Settings", Cards() == 1); var list = w.GetVisualDescendants().OfType<ComboBox>().First(); list.IsDropDownOpen = true; Pump(0.1); K(Key.Escape, PhysicalKey.Escape); Check("Esc closes the open list first", Cards() == 1); list.IsDropDownOpen = false; Pump(0.05); K(Key.Escape, PhysicalKey.Escape); Check("then Settings", Cards() == 0);
+        K(Key.N, PhysicalKey.N, cmd); Check("⌘N adds a computer", Cards() == 1); K(Key.Return, PhysicalKey.Enter); Check("Return there asks for what is missing", w.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == Loc.T("add.needaddr"))); K(Key.Escape, PhysicalKey.Escape); Pump(0.5);
+    }
+
+    [System.Runtime.InteropServices.DllImport("/usr/lib/libobjc.A.dylib", EntryPoint = "objc_msgSend")] static extern IntPtr KeyEvent(IntPtr cls, IntPtr sel, nuint type, double x, double y, nuint flags, double time, nint window, IntPtr context, IntPtr chars, IntPtr plain, byte repeat, ushort code);
+
+    /// <summary>⌘ + a key, handed to the Mac's own menu bar. True when a menu item took it.</summary>
+    static bool MenuKey(char c, ushort code) => ObjC.Pool(() =>
+    {
+        var s = ObjC.Str(c.ToString()); var e = KeyEvent(ObjC.Class("NSEvent"), ObjC.Selector("keyEventWithType:location:modifierFlags:timestamp:windowNumber:context:characters:charactersIgnoringModifiers:isARepeat:keyCode:"), 10, 0, 0, 1 << 20, 0, 0, IntPtr.Zero, s, s, 0, code);
+        return ObjC.Is(ObjC.Call(ObjC.Call(ObjC.Class("NSApplication"), "sharedApplication"), "mainMenu"), "performKeyEquivalent:", e);
+    });
+
+    /// <summary>The real app on a real Mac screen, with its own data folder. The clipboard is only written with a word of the test's own.</summary>
+    static int Live(string box)
+    {
+        if (!OperatingSystem.IsMacOS()) { Console.WriteLine("needs a Mac"); return 0; }
+        new Thread(() => { Thread.Sleep(90_000); Console.WriteLine("FAIL  timed out"); Environment.Exit(1); }) { IsBackground = true }.Start();
+        void Picture(string n) { using var p = Process.Start("/usr/sbin/screencapture", new[] { "-x", Path.Combine(box, n + ".png") }); p.WaitForExit(15_000); }
+        void Later(double s, Action a) => DispatcherTimer.RunOnce(() => { try { a(); } catch (Exception e) { Check("no exception", false, e); Environment.Exit(1); } }, TimeSpan.FromSeconds(s));
+        void Turn(double s) { var f = new DispatcherFrame(); DispatcherTimer.RunOnce(() => f.Continue = false, TimeSpan.FromSeconds(s)); Dispatcher.UIThread.PushFrame(f); }
+        Program.Build().AfterSetup(_ => Later(3, () =>
+        {
+            var app = (App)Application.Current; if (app.ApplicationLifetime is not Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime life) return; var w = life.Windows.OfType<MainWindow>().Single();
+            Check("window open, inside the usable screen", w.IsVisible && w.Screens.ScreenFromWindow(w) is { } s && s.WorkingArea.Contains(w.Position) && w.Position.Y + w.Bounds.Height * w.DesktopScaling <= s.WorkingArea.Bottom + 1, w.Position + " " + w.Bounds.Size); Picture("1-setup");
+            var bar = NativeMenu.GetMenu(app); Eq("app menu", string.Join(" | ", new[] { "mac.bar.about", "mac.tray.settings", "mac.bar.check", "mac.bar.services", "mac.bar.hide", "mac.bar.hideothers", "mac.bar.showall", "tray.exit" }.Select(Loc.T)), Names(bar.Items)); Check("window menus are in the menu bar", NativeMenu.GetIsNativeMenuExported(w));
+            var pw = w.GetVisualDescendants().OfType<TextBox>().Where(t => t.IsEffectivelyVisible).ToList(); pw[0].Focus(); MacClipboard.SetText("test1234"); Check("⌘V is the menu's", MenuKey('v', 9)); Turn(0.6); Eq("⌘V pastes once", "test1234", pw[0].Text); foreach (var t in pw) t.Text = "test1234"; Turn(0.2);
+            w.GetVisualDescendants().OfType<Button>().First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == Loc.T("setup.go"))).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Turn(0.5);
+            w.Settings.Computers.Add(new Computer { Name = "OFFICE-PC", Address = "192.168.1.20", Favorite = true, LastUsed = DateTime.Now.ToString("o") }); w.Settings.Computers.Add(new Computer { Name = "LAPTOP", Address = "192.168.1.31" }); w.Lock(); Turn(0.2); w.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "pw").Text = "test1234"; w.GetVisualDescendants().OfType<Button>().First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == Loc.T("lock.open"))).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Turn(1); Picture("2-main");
+            int Cards() => ((System.Collections.ICollection)typeof(MainWindow).GetField("cards", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(w)).Count;
+            Check("⌘, opens Settings once", MenuKey(',', 43)); Turn(0.6); Eq("one card", 1, Cards()); Picture("3-settings"); var combo = w.GetVisualDescendants().OfType<ComboBox>().First(c => c.IsEffectivelyVisible); combo.IsDropDownOpen = true; Turn(0.6); Picture("4-list"); combo.IsDropDownOpen = false; Turn(0.3); w.ShowHelp(); Turn(0.5); Picture("5-help"); w.Lock(); Turn(0.3);
+            NoteWindow.Open(Notes.Received("OFFICE-PC", new[] { "tatil.zip" }, "/x")); NoteWindow.Open(Notes.Clipboard("OFFICE-PC")); Turn(0.8); Check("notifications above the Dock, inside the screen", NoteWindow.All.Count == 2 && NoteWindow.All.All(n => n.Screens.Primary.WorkingArea.Contains(n.Position + new PixelPoint((int)(60 * n.DesktopScaling), (int)(40 * n.DesktopScaling))))); Picture("6-notes"); NoteWindow.DismissAll();
+            MacSys.ShowAbout(); Turn(1); Picture("7-about"); var win = ObjC.Call(ObjC.Call(ObjC.Class("NSApplication"), "sharedApplication"), "keyWindow"); ObjC.Call(win, "close"); Turn(0.4); w.BringUp(); Turn(0.5);
+            Check("⌘M minimizes", MenuKey('m', 46)); Turn(1.5); Check("minimized", w.WindowState == WindowState.Minimized, w.WindowState); w.BringUp(); Turn(1.2); w.WindowState = WindowState.FullScreen; Turn(2.5); Picture("8-full"); w.WindowState = WindowState.Normal; Turn(2.5);
+            Check("⌘W closes the window, not the app", MenuKey('w', 13)); Turn(1); Check("hidden", !w.IsVisible); w.BringUp(); Turn(0.8); Check("back again", w.IsVisible); Check("window size kept in the settings", w.Settings.MacWindow != null, w.Settings.MacWindow);
+            Console.WriteLine($"{ok} passed, {fail} failed"); Environment.Exit(fail == 0 ? 0 : 1);
+        })).StartWithClassicDesktopLifetime(Array.Empty<string>());
+        return 1;
+    }
+
     // ---------- pictures ----------
 
     static void Shots(string dir, string lang)
@@ -457,18 +546,22 @@ static class MacTests
         MacUpdate.Pretend = true; Sys.OfflineApps = false; int n = 0;
         void Shot(string name, TopLevel of, double wait = 0.35)
         {
-            Pump(wait); using var b = of.CaptureRenderedFrame(); Check("picture " + name, b != null);
+            Pump(wait); using var b = of.CaptureRenderedFrame(); Check("picture " + name, b != null); Look(name, of);
 #pragma warning disable CS0618
             b?.Save(Path.Combine(dir, $"{++n:00}-{name}-{lang}.png"));
 #pragma warning restore CS0618
         }
         void Press(Window w, string text) => w.GetVisualDescendants().OfType<Button>().Last(b => b.IsEffectivelyVisible && b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == text)).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); void Esc(Window w) { w.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null); Pump(0.1); }
+        // the measuring itself: a window with one fault of each kind
+        var wrong = new Window { Width = 200, Height = 100, Content = Ui.Col(2, Ui.Text("small text", 11), new Border { Background = Ui.Res("Bg1"), Child = Ui.Text("pale", 13, "Line") }, new Button { Width = 20, Height = 20 }, new TextBlock { Text = "a text that is much too long for its place", Width = 60, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis }) }; wrong.Show(); Pump(0.2); var found = Faults(wrong); wrong.Close(); Check("faults are found", new[] { "small", "pale", "tiny", "cut" }.All(k => found.Any(f => f.StartsWith(k + ":"))), string.Join(" | ", found));
+        var face = new Avalonia.Media.Typeface(Avalonia.Media.FontManager.Current.DefaultFontFamily, weight: Avalonia.Media.FontWeight.SemiBold); Check("font is Inter, with a real SemiBold", Avalonia.Media.FontManager.Current.TryGetGlyphTypeface(face, out var glyphs) && glyphs.FamilyName.StartsWith("Inter") && glyphs.Weight == Avalonia.Media.FontWeight.SemiBold, glyphs?.FamilyName + " " + glyphs?.Weight);
         var w = new MainWindow(new AppConfig { Language = lang }, null); w.BringUp(); Shot("setup", w); foreach (var t in w.GetVisualDescendants().OfType<TextBox>()) t.Text = "test1234"; Press(w, Loc.T("setup.go")); Shot("empty-nothing-installed", w); w.Quitting(); w.Hide(); Sys.OfflineApps = true;
         var cfg = AppConfig.Load(); cfg.Computers.Add(new Computer { Name = "OFFICE-PC", Address = "192.168.1.20", Favorite = true, LastUsed = DateTime.Now.AddHours(-2).ToString("o") }); cfg.Computers.Add(new Computer { Name = "LIVINGROOM-PC", Address = "100.64.10.30", LastUsed = DateTime.Now.AddDays(-3).ToString("o") }); cfg.Computers.Add(new Computer { Name = "LAPTOP", Address = "192.168.1.31" }); cfg.TrayHintShown = true;
         w = new MainWindow(cfg, null); w.BringUp(); Shot("lock", w); var pw = w.GetVisualDescendants().OfType<TextBox>().First(); pw.Text = "no"; Press(w, Loc.T("lock.open")); Shot("lock-wrong", w); pw.Text = "test1234"; Press(w, Loc.T("lock.open")); Shot("main", w, 1.2);
-        w.ShowSettings(); Shot("settings", w); Press(w, Loc.T("set.advanced") + "  ▸"); Shot("settings-advanced", w); w.GetVisualDescendants().OfType<ScrollViewer>().Last().ScrollToEnd(); Shot("settings-advanced-end", w); Press(w, Loc.T("mac.set.key.change")); Shot("settings-keys", w); w.KeyPress(Key.P, RawInputModifiers.Control | RawInputModifiers.Alt, PhysicalKey.P, null); Pump(0.1); Eq("panel shortcut changed", "⌃⌥P", Hotkey.Format(Hotkey.Get(cfg))); Press(w, Loc.T("mac.set.key.default")); Press(w, Loc.T("pwc.title")); Shot("password", w); Esc(w); Esc(w);
-        w.ShowHelp(); Shot("help", w); w.GetVisualDescendants().OfType<ScrollViewer>().Last().ScrollToEnd(); Shot("help-end", w); Esc(w); Press(w, Loc.T("main.add")); Shot("add", w, 1); var add = w.GetVisualDescendants().OfType<ListBox>().First(); add.SelectedIndex = 0; w.GetVisualDescendants().OfType<TextBox>().Last().Text = "test1234"; Press(w, Loc.T("add.go")); Shot("add-unreachable", w, 0.8); Esc(w);
+        w.ShowSettings(); Shot("settings", w); Press(w, Loc.T("set.advanced") + "  ▸"); Shot("settings-advanced", w); w.GetVisualDescendants().OfType<ScrollViewer>().Last().ScrollToEnd(); Shot("settings-advanced-end", w); Press(w, Loc.T("mac.set.key.change")); Shot("settings-keys", w); w.KeyPress(Key.P, RawInputModifiers.Control | RawInputModifiers.Alt, PhysicalKey.P, null); Pump(0.1); Eq("panel shortcut changed", "⌃⌥P", Hotkey.Format(Hotkey.Get(cfg))); Press(w, Loc.T("mac.set.key.default")); Press(w, Loc.T("pwc.title") + "…"); Shot("password", w); Esc(w); Esc(w);
+        w.ShowHelp(); Shot("help", w); w.GetVisualDescendants().OfType<ScrollViewer>().Last().ScrollToEnd(); Shot("help-end", w); Esc(w); Keys(w); Press(w, Loc.T("main.add") + "…"); Shot("add", w, 1); var add = w.GetVisualDescendants().OfType<ListBox>().First(); add.SelectedIndex = 0; w.GetVisualDescendants().OfType<TextBox>().Last().Text = "test1234"; Press(w, Loc.T("add.go")); Shot("add-unreachable", w, 0.8); Esc(w);
         _ = w.Ask(Loc.F("card.remove.ask", "LAPTOP"), null, Loc.T("card.remove"), true); Shot("question", w); Esc(w); var more = w.GetVisualDescendants().OfType<Button>().First(b => b.ContextMenu == null && b.Content is GlyphIcon { Glyph: "\uE712" }); more.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Shot("card-menu", w); Check("card menu opens", w.GetVisualDescendants().OfType<ContextMenu>().Any() || PopupMenu(w)); Esc(w);
+        w.Width = w.MinWidth; w.Height = w.MinHeight; Shot("smallest", w); w.ShowSettings(); Shot("smallest-settings", w); Esc(w); w.ShowHelp(); Shot("smallest-help", w); Esc(w); Press(w, Loc.T("main.add") + "…"); Shot("smallest-add", w, 0.6); Esc(w); w.Width = 600; w.Height = 720; Pump(0.2);
         w.PretendStream(cfg.Computers[0], 40000); w.ShowPanel(); var p = (StreamPanel)typeof(MainWindow).GetField("panel", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(w); Shot("panel", p); foreach (var o in new[] { "quality", "screen", "audio", "keys" }) { p.OpenForTest(o); Shot("panel-" + o, p); } p.Close();
         var st = new StatsWindow("192.168.1.20", "2K 60  ·  40 Mbps"); st.Show(); Shot("stats", st, 1.2); st.Close(); var tr = new TransferWindow("OFFICE-PC"); tr.Show(); Pump(0.7); tr.Report("holiday-photos.zip", 41L << 20, 100L << 20); Shot("transfer", tr); tr.Finish(null); Shot("transfer-done", tr); tr.Close(); tr = new TransferWindow("OFFICE-PC"); tr.Show(); tr.Finish(Loc.T("files.taildropoff")); Shot("transfer-error", tr); tr.Close();
         var upd = new Creaps.Updates.UpdateInfo { Version = "0.0.9", NotesEnglish = "- Faster reconnect after a dropped connection", NotesTurkish = "- Kopan bağlantıya daha hızlı yeniden bağlanma" }; int k = 0;

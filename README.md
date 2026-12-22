@@ -177,7 +177,7 @@ Nothing extra is needed: Bridge is C# 5 for .NET Framework 4.8 and is compiled w
   Creaps Installer's `creaps-pack.exe` (found at `..\CreapsInstaller\Dist\` or through the `CREAPS_PACK` variable).
 
 - **Mac:** `Mac/package.sh` on a Mac with the .NET 10 SDK makes a `.dmg` and a `.zip` for Apple Silicon and Intel. The screens are
-  Avalonia ([MIT](https://github.com/AvaloniaUI/Avalonia/blob/master/licence.md)); how computers talk, speeds, settings and texts
+  Avalonia ([MIT](https://github.com/AvaloniaUI/Avalonia/blob/master/licence.md)), the font is Inter ([SIL OFL 1.1](Mac/Inter-OFL.txt)); how computers talk, speeds, settings and texts
   are the same files as on Windows ([docs/PROTOCOL.md](docs/PROTOCOL.md)).
 
 Layout: `src\` code (`UpdateCheck.cs` is the shared Creaps update check), `Localization\Strings.en.txt` /

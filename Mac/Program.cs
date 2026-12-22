@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Media;
 
 namespace Bridge;
 
@@ -19,5 +20,8 @@ static class Program
         catch (Exception e) { Log.Write("fatal: " + e); Console.Error.WriteLine(e); return 1; }
     }
 
-    public static AppBuilder Build() => AppBuilder.Configure<App>().UsePlatformDetect();
+    public static AppBuilder Build() => AppBuilder.Configure<App>().UsePlatformDetect().WithBridgeFont();
+
+    /// <summary>Inter everywhere, also in the pictures of the self-tests, so they show what a Mac shows. Without it a Mac gets Helvetica: old, and the dots of Ö, Ü and İ are cut off.</summary>
+    public static AppBuilder WithBridgeFont(this AppBuilder b) => b.WithInterFont().With(new FontManagerOptions { DefaultFamilyName = "fonts:Inter#Inter" });
 }

@@ -35,6 +35,14 @@ public static unsafe class Hotkey
         return d;
     }
 
+    /// <summary>For the menu bar icon's menu.</summary>
+    public static KeyGesture Gesture(int v)
+    {
+        uint m = (uint)v >> 16; KeyModifiers k = 0;
+        if ((m & Control) != 0) k |= KeyModifiers.Control; if ((m & Option) != 0) k |= KeyModifiers.Alt; if ((m & Shift) != 0) k |= KeyModifiers.Shift; if ((m & Command) != 0) k |= KeyModifiers.Meta;
+        return Names.TryGetValue(v & 0xFFFF, out var n) ? new KeyGesture(n.key, k) : null;
+    }
+
     public static string Format(int v)
     {
         uint m = (uint)v >> 16;

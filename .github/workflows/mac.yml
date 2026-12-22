@@ -25,6 +25,9 @@ jobs:
       - name: The app starts, without a screen
         if: always()
         run: ./test-app/Bridge --start=$RUNNER_TEMP/start
+      - name: On the real screen, menus and their keys
+        if: always()
+        run: for l in tr en; do ./test-app/Bridge --live=$RUNNER_TEMP/shots/live-$l --lang=$l || bad=1; done; exit ${bad:-0}
       - name: Pictures of every screen, English
         if: always()
         run: ./test-app/Bridge --shots=$RUNNER_TEMP/shots/en --lang=en

@@ -35,7 +35,7 @@ public sealed class GlyphIcon : Control
         var brush = Brush ?? TextElement.GetForeground(this) ?? Brushes.White;
         double s = Size / 24, x = (Bounds.Width - Size) / 2, y = (Bounds.Height - Size) / 2;
         using (dc.PushTransform(Matrix.CreateScale(s, s) * Matrix.CreateTranslation(x, y)))
-            dc.DrawGeometry(null, new Pen(brush, Size <= 11 ? 2.6 : Size >= 28 ? 1.4 : 1.8, null, PenLineCap.Round, PenLineJoin.Round), geo);
+            dc.DrawGeometry(null, new Pen(brush, Glyph == "\uE712" ? 3.6 : Size <= 11 ? 2.6 : Size >= 28 ? 1.4 : 1.8, null, PenLineCap.Round, PenLineJoin.Round), geo);
     }
 
     static readonly Dictionary<string, Geometry> Cache = new();

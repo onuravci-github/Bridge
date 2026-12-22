@@ -60,7 +60,32 @@ mac.drop=Drop to send to {0}
 
 # ---- menu bar
 mac.tray.panel=Mini panel
-mac.tray.settings=Settings...
+mac.tray.settings=Settings…
+
+# ---- menu bar at the top of the screen (Apple's own words)
+mac.bar.about=About Bridge
+mac.bar.check=Check for Updates…
+mac.bar.services=Services
+mac.bar.hide=Hide Bridge
+mac.bar.hideothers=Hide Others
+mac.bar.showall=Show All
+mac.bar.file=File
+mac.bar.add=Add Computer…
+mac.bar.lock=Lock Bridge
+mac.bar.close=Close
+mac.bar.edit=Edit
+mac.bar.cut=Cut
+mac.bar.copy=Copy
+mac.bar.paste=Paste
+mac.bar.selectall=Select All
+mac.bar.window=Window
+mac.bar.minimize=Minimize
+mac.bar.zoom=Zoom
+mac.bar.help=Help
+mac.bar.helpitem=Bridge Help
+mac.card.sendfiles=Send files…
+mac.card.sendfolder=Send folder…
+mac.hint=While connected:   Leave {0}    Window {1}    Mouse {2}
 
 # ---- settings
 mac.set.panelkey=Mini panel shortcut

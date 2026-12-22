@@ -7,6 +7,14 @@ using Avalonia.Media;
 
 namespace Bridge;
 
+/// <summary>Font size to line height, for every text in the app (App.axaml).</summary>
+public sealed class LineRoom : Avalonia.Data.Converters.IValueConverter
+{
+    public static readonly LineRoom I = new();
+    public object Convert(object v, Type t, object p, System.Globalization.CultureInfo c) => v is double size ? Math.Round(size * 1.38) : double.NaN;
+    public object ConvertBack(object v, Type t, object p, System.Globalization.CultureInfo c) => throw new NotSupportedException();
+}
+
 /// <summary>Small building blocks for the Mac screens.</summary>
 public static class Ui
 {
@@ -16,8 +24,6 @@ public static class Ui
     {
         Text = text, FontSize = size, Foreground = Res(color), FontWeight = weight == default ? FontWeight.Normal : weight, Margin = margin,
         TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
-        // lines with ⌘ or ⌃ come from other fonts on a Mac: a fixed height keeps them even and the accents on Ğ and İ whole
-        LineHeight = wrap ? Math.Round(size * 1.38) : double.NaN,
     };
 
     public static GlyphIcon Icon(string glyph, double size = 15, string color = null) => new()
@@ -43,7 +49,7 @@ public static class Ui
     {
         var b = new Button();
         if (kind.Length > 0) b.Classes.Add(kind);
-        b.Content = text == null ? Icon(glyph, 16, glyphColor) : glyph == null ? Plain(text) : Row(8, Icon(glyph, 14, glyphColor), Plain(text));
+        b.Content = text == null ? Icon(glyph, 18, glyphColor) : glyph == null ? Plain(text) : Row(8, Icon(glyph, 14, glyphColor), Plain(text));
         if (tip != null) ToolTip.SetTip(b, tip);
         if (click != null) b.Click += (_, _) => click();
         return b;

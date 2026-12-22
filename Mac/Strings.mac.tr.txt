@@ -59,7 +59,32 @@ mac.drop=Bırak, {0} bilgisayarına gönderilsin
 
 # ---- menu bar
 mac.tray.panel=Mini panel
-mac.tray.settings=Ayarlar...
+mac.tray.settings=Ayarlar…
+
+# ---- menu bar at the top of the screen (Apple's own words)
+mac.bar.about=Bridge Hakkında
+mac.bar.check=Güncellemeleri Denetle…
+mac.bar.services=Servisler
+mac.bar.hide=Bridge'i Gizle
+mac.bar.hideothers=Diğerlerini Gizle
+mac.bar.showall=Tümünü Göster
+mac.bar.file=Dosya
+mac.bar.add=Bilgisayar Ekle…
+mac.bar.lock=Bridge'i Kilitle
+mac.bar.close=Kapat
+mac.bar.edit=Düzen
+mac.bar.cut=Kes
+mac.bar.copy=Kopyala
+mac.bar.paste=Yapıştır
+mac.bar.selectall=Tümünü Seç
+mac.bar.window=Pencere
+mac.bar.minimize=Küçült
+mac.bar.zoom=Büyüt
+mac.bar.help=Yardım
+mac.bar.helpitem=Bridge Yardım
+mac.card.sendfiles=Dosya gönder…
+mac.card.sendfolder=Klasör gönder…
+mac.hint=Bağlıyken:   Çık {0}    Pencere {1}    Mouse {2}
 
 # ---- settings
 mac.set.panelkey=Mini panel kısayolu

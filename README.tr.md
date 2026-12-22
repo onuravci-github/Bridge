@@ -174,7 +174,7 @@ Ek bir şey gerekmez: Bridge, .NET Framework 4.8 için C# 5 ile yazıldı ve Win
   değişkeniyle bulunur).
 
 - **Mac:** .NET 10 SDK kurulu bir Mac'te `Mac/package.sh`, Apple Silicon ve Intel için `.dmg` ve `.zip` yapar. Ekranlar Avalonia
-  ([MIT](https://github.com/AvaloniaUI/Avalonia/blob/master/licence.md)); bilgisayarların konuşma şekli, hızlar, ayarlar ve
+  ([MIT](https://github.com/AvaloniaUI/Avalonia/blob/master/licence.md)), yazı tipi Inter ([SIL OFL 1.1](Mac/Inter-OFL.txt)); bilgisayarların konuşma şekli, hızlar, ayarlar ve
   metinler Windows'takiyle aynı dosyalardır ([docs/PROTOCOL.md](docs/PROTOCOL.md)).
 
 Klasörler: `src\` kod (`UpdateCheck.cs` ortak Creaps güncelleme denetimi), `Localization\Strings.en.txt` /

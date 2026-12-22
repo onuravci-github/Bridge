@@ -106,6 +106,8 @@ namespace Bridge
 #if MAC
         /// <summary>"Start at login" was switched on once by itself, or the user has decided.</summary>
         public bool LoginDefaultDone { get; set; }
+        /// <summary>Where Bridge's own window was: "x,y,width,height".</summary>
+        public string MacWindow { get; set; }
         /// <summary>The version being installed; still set and still newer at the next start = it didn't work.</summary>
         public string Updating { get; set; }
 #endif

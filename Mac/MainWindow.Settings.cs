@@ -37,11 +37,9 @@ public partial class MainWindow
         c.IsEnabled = can; return c;
     }
 
-    static TextBlock Dot2() => Ui.Text("·", 12, "TextDim", margin: new Thickness(6, 0));
-
     public void ShowSettings()
     {
-        if (locked || cards.Any(c => Equals(c.layer.Tag, "settings"))) return;
+        if (locked || cards.Any(c => Equals(c.Layer.Tag, "settings"))) return;
         Action close = null; var b = Ui.Col(9);
         b.Children.Add(Choice("Language / Dil", null, new[] { "English", "Türkçe" }, Array.IndexOf(Languages, Loc.Lang), i =>
         {
@@ -56,7 +54,7 @@ public partial class MainWindow
 
         var adv = Ui.Col(9); adv.IsVisible = advancedOpen;
         adv.Children.Add(Choice(Loc.T("set.keys"), Loc.F("set.keys.hint", "⌃⌥⇧Z"), AppConfig.SystemKeyNames.Take(3).ToArray(), Array.IndexOf(KeyModes, cfg.SystemKeys), i => { cfg.SystemKeys = KeyModes[i]; cfg.Save(); }, true));
-        adv.Children.Add(Ui.Text(Loc.F("set.keys.hint", "⌃⌥⇧Z"), 11.5, "TextDim", wrap: true));
+        adv.Children.Add(Ui.Text(Loc.F("set.keys.hint", "⌃⌥⇧Z"), 12, "TextDim", wrap: true));
         adv.Children.Add(PanelKeyRow());
         var checks = Ui.Col(0, Check(Loc.T("set.gamemouse"), cfg.GameMouse, v => { cfg.GameMouse = v; cfg.Save(); }), Check(Loc.T("set.tray"), cfg.KeepInTray, v => { cfg.KeepInTray = v; cfg.Save(); }));
         if (MacUpdate.CanUpdate) checks.Children.Add(Check(Loc.T("upd.auto"), !cfg.UpdateCheckOff, v => { cfg.UpdateCheckOff = !v; cfg.Save(); }));
@@ -66,22 +64,21 @@ public partial class MainWindow
         b.Children.Add(link); b.Children.Add(adv);
 
         var status = Ui.Text("", 12, "TextDim"); status.IsVisible = false;
-        Button Small(string text, Action act) { var x = Ui.Button(null, text, act, "link"); x.FontSize = 12; return x; }
-        var foot = new WrapPanel(); foot.Children.Add(Ui.Text(Loc.F("app.version", Sys.Version), 12, "TextDim"));
-        void Foot(Button x) => foot.Children.Add(Ui.Row(0, Dot2(), x));   // the dot stays with its link when the line wraps
+        Button Small(string text, Action act) { var x = Ui.Button(null, text, act, "link"); x.FontSize = 13; return x; }
+        var foot = new WrapPanel(); void Foot(Button x) { x.Margin = new Thickness(0, 0, 20, 0); foot.Children.Add(x); }
         if (MacUpdate.CanUpdate) Foot(Small(Loc.T("upd.check"), () => _ = CheckForUpdates(true, t => { status.Text = t; status.IsVisible = t.Length > 0; })));
-        Foot(Small(Loc.T("pwc.title"), ChangePassword));
-        Foot(Small(Loc.T("creaps.feedback"), SendFeedback));
-        var ok = Ui.Button(null, Loc.T("mac.close"), () => close()); ok.MinWidth = 96; ok.HorizontalAlignment = HorizontalAlignment.Right;
+        Foot(Small(Loc.T("pwc.title") + "…", ChangePassword)); Foot(Small(Loc.T("creaps.feedback"), SendFeedback));
+        var version = Ui.Text(Loc.F("app.version", Sys.Version), 12, "TextDim");
+        var ok = Ui.Button(null, Loc.T("mac.close"), () => close()); ok.MinWidth = 96; ok.HorizontalAlignment = HorizontalAlignment.Right; var end = Ui.Grid("*,Auto", "Auto", (version, 0, 0), (ok, 1, 0));
         b.Margin = new Thickness(0, 0, 14, 0);
         var g = Ui.Grid("*", "Auto,*,Auto", (Ui.Text(Loc.T("main.settings"), 19, weight: FontWeight.SemiBold, margin: new Thickness(0, 0, 0, 14)), 0, 0), (new ScrollViewer { Content = b }, 0, 1),
-            (Ui.Col(4, new Border { Height = 1, Background = Ui.Res("Line"), Margin = new Thickness(0, 12, 0, 6) }, foot, status, ok), 0, 2));
-        close = Overlay(g, 500); cards[^1].layer.Tag = "settings";
+            (Ui.Col(4, new Border { Height = 1, Background = Ui.Res("Line"), Margin = new Thickness(0, 12, 0, 6) }, foot, status, end), 0, 2));
+        close = Overlay(g, 520); cards[^1].Layer.Tag = "settings";
     }
 
     Control PanelKeyRow()
     {
-        var text = Ui.Text("", 14, weight: FontWeight.SemiBold); var note = Ui.Text("", 11.5, "TextDim", wrap: true); Button change = null;
+        var text = Ui.Text("", 14, weight: FontWeight.SemiBold); var note = Ui.Text("", 12, "TextDim", wrap: true); Button change = null;
         void Now() { text.Text = Hotkey.Format(Hotkey.Get(cfg)); note.Text = Loc.T(panelKeyWorks ? "mac.set.panelkey.hint" : "mac.set.panelkey.taken"); note.Foreground = Ui.Res(panelKeyWorks ? "TextDim" : "Warn"); }
         void Set(int v)
         {
@@ -97,9 +94,9 @@ public partial class MainWindow
             if (v == 0) { note.Text = Loc.T("hk.invalid"); note.Foreground = Ui.Res("Danger"); return; }
             Stop(); Set(v);
         }
-        void Stop() { change.Focusable = false; change.RemoveHandler(KeyDownEvent, Pressed); change.LostFocus -= Lost; }
+        void Stop() { catching = false; change.Focusable = false; change.RemoveHandler(KeyDownEvent, Pressed); change.LostFocus -= Lost; }
         void Lost(object s, EventArgs e) { Stop(); Now(); }
-        change = Ui.Button(null, Loc.T("mac.set.key.change"), () => { Stop(); text.Text = Loc.T("hk.press"); change.Focusable = true; change.AddHandler(KeyDownEvent, Pressed, Avalonia.Interactivity.RoutingStrategies.Tunnel); change.LostFocus += Lost; change.Focus(); });
+        change = Ui.Button(null, Loc.T("mac.set.key.change"), () => { Stop(); catching = true; text.Text = Loc.T("hk.press"); change.Focusable = true; change.AddHandler(KeyDownEvent, Pressed, Avalonia.Interactivity.RoutingStrategies.Tunnel); change.LostFocus += Lost; change.Focus(); });
         var reset = Ui.Button(null, Loc.T("mac.set.key.default"), () => Set(Hotkey.Default), "ghost");
         Now();
         return Ui.Col(5, Ui.Grid("*,Auto", "Auto", (Ui.Col(3, Ui.Text(Loc.T("mac.set.panelkey"), 13, "TextDim"), text), 0, 0), (Ui.Row(4, reset, change), 1, 0)), note);
@@ -117,9 +114,8 @@ public partial class MainWindow
             if (!Keychain.Save(cfg)) { cfg.PassHash = hash; cfg.PassSalt = salt; Say(err, Loc.T("mac.keychain.save")); return; }
             close();
         }
-        b.KeyDown += (_, e) => { if (e.Key == Key.Return) Go(); };
-        var row = Ui.Row(10, Ui.Button(null, Loc.T("mac.cancel"), () => close()), Ui.Button(null, Loc.T("pwc.go"), Go, "accent")); row.HorizontalAlignment = HorizontalAlignment.Right; row.Margin = new Thickness(0, 8, 0, 0);
-        close = Overlay(Ui.Col(0, Ui.Text(Loc.T("pwc.title"), 19, weight: FontWeight.SemiBold, margin: new Thickness(0, 0, 0, 14)), Label(Loc.T("pwc.current")), old, Label(Loc.T("pwc.new")), a, Label(Loc.T("pwc.new2")), b, err, row), 420, light: false);
+        var row = Buttons(8, Ui.Button(null, Loc.T("mac.cancel"), () => close()), Ui.Button(null, Loc.T("pwc.go"), Go, "accent"));
+        close = Overlay(Ui.Col(0, Ui.Text(Loc.T("pwc.title"), 19, weight: FontWeight.SemiBold, margin: new Thickness(0, 0, 0, 14)), Label(Loc.T("pwc.current")), old, Label(Loc.T("pwc.new")), a, Label(Loc.T("pwc.new2")), b, err, row), 420, light: false, enter: Go);
         old.Focus();
     }
 
@@ -198,20 +194,20 @@ public partial class MainWindow
 
     public void ShowHelp()
     {
-        if (locked || cards.Any(c => Equals(c.layer.Tag, "help"))) return;
+        if (locked || cards.Any(c => Equals(c.Layer.Tag, "help"))) return;
         Action close = null; var b = Ui.Col(6); b.Margin = new Thickness(0, 0, 14, 0);
         void Part(string id, params object[] args)
         {
             b.Children.Add(Ui.Text(Loc.T("mac.help." + id + ".title"), 14, weight: FontWeight.SemiBold, margin: new Thickness(0, b.Children.Count == 0 ? 0 : 12, 0, 0)));
-            b.Children.Add(Ui.Text(Loc.F("mac.help." + id + ".body", args), 12.5, "TextDim", wrap: true));
+            b.Children.Add(Ui.Text(Loc.F("mac.help." + id + ".body", args), 13, "TextDim", wrap: true));
         }
         Part("start"); Part("keys", "⌃⌥⇧Z");
         foreach (var (k, t) in new[] { (Hotkey.Format(Hotkey.Get(cfg)), "hk.panel"), ("⌃⌥⇧Q", "mac.help.key.quit"), ("⌃⌥⇧X", "mac.help.key.full"), ("⌃⌥⇧Z", "mac.help.key.mouse"), ("⌃⌥⇧M", "mac.help.key.mode"), ("⌃⌥⇧S", "mac.help.key.stats"), ("⌃⌥⇧D", "mac.help.key.min") })
-            b.Children.Add(Ui.Grid("92,*", "Auto", (Ui.Text(k, 12.5, weight: FontWeight.SemiBold), 0, 0), (Ui.Text(Loc.T(t), 12.5, "TextDim"), 1, 0)));
+            b.Children.Add(Ui.Grid("92,*", "Auto", (Ui.Text(k, 13, weight: FontWeight.SemiBold), 0, 0), (Ui.Text(Loc.T(t), 13, "TextDim"), 1, 0)));
         Part("limits"); Part("files"); Part("perm");
         var open = Ui.Button(null, Loc.T("mac.help.perm.open"), () => MacFiles.OpenUrl("x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork"), "link"); open.HorizontalAlignment = HorizontalAlignment.Left; b.Children.Add(open);
         var ok = Ui.Button(null, Loc.T("mac.close"), () => close()); ok.MinWidth = 96; ok.HorizontalAlignment = HorizontalAlignment.Right; ok.Margin = new Thickness(0, 14, 0, 0);
-        close = Overlay(Ui.Grid("*", "Auto,*,Auto", (Ui.Text(Loc.T("mac.help"), 19, weight: FontWeight.SemiBold, margin: new Thickness(0, 0, 0, 12)), 0, 0), (new ScrollViewer { Content = b }, 0, 1), (ok, 0, 2)), 520);
-        cards[^1].layer.Tag = "help";
+        close = Overlay(Ui.Grid("*", "Auto,*,Auto", (Ui.Text(Loc.T("mac.help"), 19, weight: FontWeight.SemiBold, margin: new Thickness(0, 0, 0, 12)), 0, 0), (new ScrollViewer { Content = b }, 0, 1), (ok, 0, 2)), 540, enter: () => close());
+        cards[^1].Layer.Tag = "help";
     }
 }
