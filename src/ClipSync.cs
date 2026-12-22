@@ -113,6 +113,9 @@ namespace Bridge
         void Bind()
         {
             if (stopped || Sys.Offline) return;   // self-test: never open the shared port (Kopru may hold it)
+#if MAC && LOCAL_TESTS
+            if (Sys.TestTool != null) return;   // the same for the parts that run without Offline: only ListenForTest listens
+#endif
 #if MAC
             if (!Listening && !ServesAll) { try { if (listener != null) listener.Stop(); } catch { } listener = null; boundIp = null; return; }
 #endif

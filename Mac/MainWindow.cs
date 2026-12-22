@@ -36,7 +36,7 @@ public partial class MainWindow : Window
         if (last.Length == 4 && last[2] >= MinWidth && last[3] >= MinHeight) { Width = last[2]; Height = last[3]; lastPlace = new PixelPoint(last[0], last[1]); }
         Opened += (_, _) => { FitToScreen(); NotePlace(); };
         PositionChanged += (_, _) => NotePlace(); SizeChanged += (_, _) => NotePlace();
-        PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty) stateChanged = DateTime.Now; };
+        PropertyChanged += (_, e) => { if (e.Property != WindowStateProperty) return; stateChanged = DateTime.Now; if (e.OldValue is WindowState.FullScreen && WindowState != WindowState.FullScreen) LeaveFullScreen(); };
         SetupMenus();
 
         clip = new ClipSync(ui)
@@ -72,7 +72,31 @@ public partial class MainWindow : Window
         Position = new PixelPoint(s.WorkingArea.X + (int)((s.WorkingArea.Width - Width * k) / 2), s.WorkingArea.Y);
     }
 
-    string place; DateTime stateChanged;
+    string place; DateTime stateChanged; DispatcherTimer leaving;
+
+    void LeaveFullScreen()
+    {
+        leaving?.Stop(); var exit = new FullScreenExit();
+        leaving = new DispatcherTimer { Interval = TimeSpan.FromSeconds(0.25) };
+        leaving.Tick += (_, _) =>
+        {
+            if (WindowState == WindowState.FullScreen || !IsVisible) { leaving.Stop(); return; }   // in again meanwhile, or gone
+            double k = DesktopScaling; bool huge = WindowState == WindowState.Normal && Screens.ScreenFromWindow(this) is { } s && Width >= s.WorkingArea.Width / k - 1 && Height >= s.WorkingArea.Height / k - 40;
+            switch (exit.Next(MacSys.IsFullScreen(this), huge))
+            {
+                case FullScreenExit.Do.AskAgain: Log.Write("still full screen: asking macOS again"); MacSys.ToggleFullScreen(this); break;
+                case FullScreenExit.Do.GiveSizeBack:
+                    var p = (place ?? cfg.MacWindow ?? "").Split(',').Select(x => int.TryParse(x, out int v) ? v : -1).ToArray();
+                    if (p.Length == 4 && p[2] > 0 && p[3] > 0) { Width = p[2]; Height = p[3]; Position = new PixelPoint(p[0], p[1]); } else { Width = 600; Height = 720; }
+                    break;
+                case FullScreenExit.Do.Done:
+                    leaving.Stop();
+                    if (leavingFull) { leavingFull = false; Hide(); MacSys.DockIcon(false); }
+                    break;
+            }
+        };
+        leaving.Start();
+    }
 
     /// <summary>
     /// Remembers size and place of the normal window. On the way into and out of full screen macOS reports the size of the whole screen
@@ -159,11 +183,10 @@ public partial class MainWindow : Window
     {
         statusTimer.Stop(); KeepPlace();
         if (!IsVisible || leavingFull) return;
-        if (WindowState != WindowState.FullScreen) { Hide(); MacSys.DockIcon(false); return; }
-        // hiding a full-screen window leaves its empty black Space on screen: back to a normal window first. Nothing tells when that
-        // animation (under a second) is over, so wait a little longer than it takes
-        leavingFull = true; WindowState = WindowState.Normal;
-        DispatcherTimer.RunOnce(() => { if (leavingFull) { leavingFull = false; Hide(); MacSys.DockIcon(false); } }, TimeSpan.FromSeconds(1.5));
+        if (WindowState != WindowState.FullScreen && !MacSys.IsFullScreen(this)) { Hide(); MacSys.DockIcon(false); return; }
+        // hiding a full-screen window leaves its empty black Space on screen: back to a normal window first
+        leavingFull = true;
+        if (WindowState == WindowState.FullScreen) WindowState = WindowState.Normal; else LeaveFullScreen();
     }
 
     /// <summary>Once at the start of the app: the login item, and whether an update arrived.</summary>

@@ -192,6 +192,22 @@ public partial class MainWindow
     public static string FeedbackMail() => "mailto:creapsgame@gmail.com?subject=" + Uri.EscapeDataString(Loc.F("mac.feedback.subject", Sys.Version)) + "&body="
         + Uri.EscapeDataString(Loc.F("mac.feedback.body", Sys.Version, Environment.OSVersion.Version, System.Runtime.InteropServices.RuntimeInformation.OSArchitecture).Replace("\n", "\r\n"));
 
+    /// <summary>
+    /// Bridge's own About card. The system's About window asks macOS for the app's icon, and where its icon service hangs the whole app
+    /// hangs with it (seen on a real Mac); this one needs nothing from outside.
+    /// </summary>
+    public void ShowAbout()
+    {
+        if (cards.Any(c => Equals(c.Layer.Tag, "about"))) return;
+        Action close = null; const string page = "github.com/onuravci-github/Bridge";
+        var logo = Logo(72); logo.HorizontalAlignment = HorizontalAlignment.Center; logo.Margin = new Thickness(0, 4, 0, 8);
+        TextBlock Line(string text, double size, string color, FontWeight weight = default, bool wrap = true) { var t = Ui.Text(text, size, color, weight, wrap: wrap); t.TextAlignment = TextAlignment.Center; t.HorizontalAlignment = HorizontalAlignment.Center; return t; }
+        var link = Ui.Button(null, page, () => MacFiles.OpenUrl("https://" + page), "link"); link.HorizontalAlignment = HorizontalAlignment.Center; link.Cursor = new Cursor(StandardCursorType.Hand);
+        var ok = Ui.Button(null, Loc.T("mac.close"), () => close()); ok.MinWidth = 96; ok.HorizontalAlignment = HorizontalAlignment.Center; ok.Margin = new Thickness(0, 12, 0, 0);
+        close = Overlay(Ui.Col(5, logo, Line("Bridge", 19, "Text", FontWeight.SemiBold), Line(Loc.F("app.version", Sys.Version), 13, "TextDim"), Line(Loc.T("mac.about.what"), 13, "Text"), link, Line("© 2026 Onur AVCI", 12, "TextDim"), Line(Loc.T("mac.about.uses"), 12, "TextDim"), ok), 380, enter: () => close());
+        cards[^1].Layer.Tag = "about";
+    }
+
     public void ShowHelp()
     {
         if (locked || cards.Any(c => Equals(c.Layer.Tag, "help"))) return;

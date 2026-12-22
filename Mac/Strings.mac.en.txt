@@ -101,6 +101,10 @@ mac.upd.page=Open download page
 mac.upd.notarrived=Bridge {0} wasn't installed
 mac.set.autostart.move=Start at login (when Bridge is in Applications)
 
+# ---- about
+mac.about.what=Connects this Mac to your Windows computers.
+mac.about.uses=Made with .NET, Avalonia, SkiaSharp and HarfBuzzSharp (MIT license) and the font Inter (SIL Open Font License).
+
 # ---- help
 mac.help.start.title=Getting started
 mac.help.start.body=1. Install Bridge on your Windows computer and finish its setup there.\n2. Get Moonlight for this Mac, drag it into Applications and open it once.\n3. Press "Add computer" here, pick the computer and type its Bridge password.\n4. Press Connect. From outside home, and for files and the shared clipboard, use Tailscale on both computers with the same account.

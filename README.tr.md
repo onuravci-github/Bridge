@@ -106,23 +106,26 @@ kez yapar. **Alt+Tab ve Windows tuşu** tam ekranda karşı bilgisayara gider, p
 (Ayarlar → "Alt+Tab ve Windows tuşu nereye gitsin"; diğer seçenekler "her zaman karşıya" ve "her zaman bende").
 Mouse bırakılmışken her zaman bu bilgisayarda kalır.
 
-## Mac için Bridge
+## Mac'te Bridge
 
-Bir Mac'ten **Windows bilgisayarlarına bağlanırsın**: görüntü, ses, oyun kolu, dosyalar ve ortak kopyala-yapıştır; aynı
-profiller, mini panel, bildirimler, şifre kilidi ve dillerle. Bu sürümle bir Mac'*e* bağlanılamaz.
+Mac sürümü **Mac'ten Windows bilgisayarına** bağlanır: bilgisayarı pencerede ya da tam ekranda görür ve kullanırsın; ses, oyun kolu, dosyalar
+ve ortak pano da çalışır. **Mac'te Moonlight**, **Windows bilgisayarında Bridge** gerekir. Tersi olmaz: bu sürümle bir Mac'*e* bağlanılamaz.
 
-1. Windows bilgisayarında Bridge kurulu ve kurulumu bitmiş olmalı (yukarıya bak).
-2. `.dmg` dosyasını aç (Apple Silicon: `arm64`, Intel: `x64`; macOS 14 veya üstü) ve Bridge'i Uygulamalar'a sürükle. Apple
-   sertifikasıyla imzalı olmadığı için macOS ilk açılışı engeller: Sistem Ayarları → Gizlilik ve Güvenlik → **Yine de Aç**.
-3. Bridge kendisi hiçbir şey kurmaz. Eksik olanı gösterir ve resmî sayfasını açar:
-   [Moonlight](https://github.com/moonlight-stream/moonlight-qt/releases/latest) (gerekli) ve
-   [Tailscale](https://tailscale.com/download/mac) (isteğe bağlı: ev dışından erişim, dosyalar, ortak pano).
-4. **Bilgisayar ekle**'ye bas, Windows bilgisayarını seç, onun Bridge şifresini yaz, sonra **Bağlan**'a bas.
-
-Windows'tan farkı: Moonlight'ın kendi kısayolları (⌃⌥⇧ + harf) değiştirilemez, yalnızca panelinki (⌃⇧X) değişir; ⌘Tab ve diğer
-sistem kısayolları birlikte gider; görüntü penceresinin yeri ve boyutu hatırlanmaz; panelden pencere / tam ekran geçişi görüntüyü
-yeniden açar (⌃⌥⇧X hemen geçer). Ayarlar ve kayıt dosyası `~/Library/Application Support/Creaps/Bridge` klasöründe, şifrenin
-tuzlanmış özeti anahtar zincirindedir.
+- Sürüm sayfasından `Bridge-<sürüm>-Mac-arm64.dmg` (Apple Silicon: M1 ve sonrası) ya da `Bridge-<sürüm>-Mac-x64.dmg` (Intel) dosyasını indir,
+  aç ve Bridge'i Uygulamalar'a sürükle. macOS 14 veya sonrası gerekir.
+- Bridge'in henüz ücretli Apple sertifikası yok, bu yüzden macOS ilk açılışta durdurur: **Bitti**'yi seç, sonra
+  **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç**. macOS güncellemeden sonra yeniden sorabilir.
+- Windows bilgisayarına Bridge'i kur ve kurulumunu bitir ([Kurulum](#kurulum) bölümüne bak).
+- Mac'e [Moonlight](https://github.com/moonlight-stream/moonlight-qt/releases/latest)'ı indir, Uygulamalar'a sürükle ve bir kez aç. Eksikse
+  Bridge söyler, ama kendisi hiçbir şey kurmaz.
+- [Tailscale](https://tailscale.com/download/mac) isteğe bağlı: ev dışından erişim, dosya gönderme ve ortak pano için iki bilgisayarda da aynı
+  hesapla kullan.
+- **Bilgisayar ekle…**'ye bas, Windows bilgisayarını seç, onun Bridge şifresini yaz, sonra **Bağlan**'a bas. macOS yerel ağındaki aygıtları
+  sorarsa Bridge'e izin ver.
+- Windows'tan farkı: Moonlight'ın kendi kısayolları (⌃⌥⇧ + harf) değiştirilemez, yalnızca mini panelinki (⌃⇧X) değişir; ⌘Tab ve diğer sistem
+  kısayolları birlikte gider; görüntü penceresinin yeri ve boyutu hatırlanmaz.
+- Ayarlar ve kayıt dosyası: `~/Library/Application Support/Creaps/Bridge`; şifrenin tuzlanmış özeti anahtar zincirindedir. Mac sürümü `Mac/`
+  klasöründe (Avalonia, .NET 10); `Mac/package.sh` onu Mac'te paketler.
 
 ## Köprü ile uyumluluk
 
@@ -173,9 +176,8 @@ Ek bir şey gerekmez: Bridge, .NET Framework 4.8 için C# 5 ile yazıldı ve Win
   `Dist\Bridge-<version>-Setup.exe`'yi (ve `.sha256` dosyasını) üretir (`..\CreapsInstaller\Dist\` içinde ya da `CREAPS_PACK`
   değişkeniyle bulunur).
 
-- **Mac:** .NET 10 SDK kurulu bir Mac'te `Mac/package.sh`, Apple Silicon ve Intel için `.dmg` ve `.zip` yapar. Ekranlar Avalonia
-  ([MIT](https://github.com/AvaloniaUI/Avalonia/blob/master/licence.md)), yazı tipi Inter ([SIL OFL 1.1](Mac/Inter-OFL.txt)); bilgisayarların konuşma şekli, hızlar, ayarlar ve
-  metinler Windows'takiyle aynı dosyalardır ([docs/PROTOCOL.md](docs/PROTOCOL.md)).
+- **Mac:** .NET 10 SDK kurulu bir Mac'te `Mac/package.sh`, Apple Silicon ve Intel için `.dmg` ve `.zip` yapar. Bilgisayarların konuşma şekli
+  ([docs/PROTOCOL.md](docs/PROTOCOL.md)), hızlar, ayarlar ve metinler Windows'takiyle aynı dosyalardır.
 
 Klasörler: `src\` kod (`UpdateCheck.cs` ortak Creaps güncelleme denetimi), `Localization\Strings.en.txt` /
 `Strings.tr.txt` metinler (exe'ye gömülür), `Installer\manifest.json` kurulum tanımı, `docs\` ekran görüntüleri.
@@ -187,6 +189,10 @@ lisansı vardır: [Sunshine](https://github.com/LizardByte/Sunshine) (GPL-3.0),
 [Moonlight](https://github.com/moonlight-stream/moonlight-qt) (GPL-3.0),
 [Tailscale](https://github.com/tailscale/tailscale) (BSD-3-Clause),
 [ViGEmBus](https://github.com/nefarius/ViGEmBus) (BSD-3-Clause).
+
+Mac sürümünde .NET çalışma ortamı, Avalonia, SkiaSharp ve HarfBuzzSharp (MIT lisansı) ile Inter yazı tipi (SIL Open Font License 1.1) bulunur;
+metinleri [Mac/THIRD-PARTY.txt](Mac/THIRD-PARTY.txt), [Mac/Inter-OFL.txt](Mac/Inter-OFL.txt) dosyalarında ve uygulamanın içindedir. Mac sürümü
+Moonlight'ı ve Tailscale'i indirmez, yalnızca resmî sayfalarını açar.
 
 ## Lisans
 

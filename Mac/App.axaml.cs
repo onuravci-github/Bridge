@@ -25,7 +25,7 @@ public partial class App : Application
         NativeMenuItem I(string key, KeyGesture gesture, Action act) { var i = Item(null, act); i.Gesture = gesture; named[key] = i; return i; }
         NativeMenu.SetMenu(this, new NativeMenu
         {
-            I("mac.bar.about", null, MacSys.ShowAbout), new NativeMenuItemSeparator(),
+            I("mac.bar.about", null, () => { main?.BringUp(); main?.ShowAbout(); }), new NativeMenuItemSeparator(),
             I("mac.tray.settings", new KeyGesture(Key.OemComma, Command), () => { main?.BringUp(); main?.ShowSettings(); }), I("mac.bar.check", null, () => main?.CheckFromMenu()),
         });
         NameMenu();

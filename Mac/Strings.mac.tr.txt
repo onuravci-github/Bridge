@@ -100,6 +100,10 @@ mac.upd.page=İndirme sayfasını aç
 mac.upd.notarrived=Bridge {0} kurulamadı
 mac.set.autostart.move=Oturum açılınca başlat (Bridge Uygulamalar'dayken)
 
+# ---- about
+mac.about.what=Bu Mac'i Windows bilgisayarlarına bağlar.
+mac.about.uses=.NET, Avalonia, SkiaSharp ve HarfBuzzSharp (MIT lisansı) ile Inter yazı tipi (SIL Open Font License) kullanır.
+
 # ---- help
 mac.help.start.title=Başlarken
 mac.help.start.body=1. Windows bilgisayarına Bridge'i kur ve oradaki kurulumu bitir.\n2. Bu Mac için Moonlight'ı indir, Uygulamalar'a sürükle ve bir kez aç.\n3. Burada "Bilgisayar ekle"ye bas, bilgisayarı seç ve onun Bridge şifresini yaz.\n4. Bağlan'a bas. Ev dışından erişim, dosyalar ve ortak pano için iki bilgisayarda da aynı hesapla Tailscale kullan.

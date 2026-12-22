@@ -32,11 +32,14 @@ jobs:
           app=$RUNNER_TEMP/live/Bridge.app; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
           cp -R test-app/ "$app/Contents/MacOS/"; sed "s/@VERSION@/0.0.0/g" Mac/Info.plist > "$app/Contents/Info.plist"
           sips -s format icns docs/icon-512.png --out "$app/Contents/Resources/Bridge.icns" >/dev/null
+          # the app asks for a picture with a .want file (an app may not photograph the screen by itself)
+          ( while true; do for w in $RUNNER_TEMP/shots/live-*/*.want; do [ -f "$w" ] && { screencapture -x "${w%.want}.png"; rm -f "$w"; }; done; sleep 0.2; done ) & camera=$!
           for l in tr en; do
             echo "--- $l"; out=$RUNNER_TEMP/live/$l.txt; : > "$out"
             open -n -W --env DOTNET_ROOT="$DOTNET_ROOT" --stdout "$out" --stderr "$out" "$app" --args --live=$RUNNER_TEMP/shots/live-$l --lang=$l || true
             cat "$out"; grep -q ' passed, 0 failed' "$out" || bad=1
           done
+          kill $camera || true
           exit ${bad:-0}
       - name: Pictures of every screen, English
         if: always()

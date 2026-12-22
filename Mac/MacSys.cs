@@ -222,34 +222,14 @@ public static unsafe class MacSys
         Try(() => ObjC.Pool(() => ObjC.Is(ObjC.Call(ObjC.Class("NSApplication"), "sharedApplication"), "setActivationPolicy:", on ? 0 : 1)), false);
     }
 
-    static IntPtr aboutOptions;
-
-    /// <summary>
-    /// The system's own About window. Everything it shows is handed over: left to look for it by itself (icon, credits, version), it
-    /// kept the whole app waiting for 45 seconds on a real Mac.
-    /// </summary>
-    public static void ShowAbout()
+    // ---- full screen, as macOS itself sees it (Avalonia's WindowState is only what was asked for)
+    static IntPtr Native(Window w)
     {
-        if (!Mac) return;
-        var clock = Stopwatch.StartNew();
-        Try(() => ObjC.Pool(() =>
-        {
-            if (aboutOptions == IntPtr.Zero)
-            {
-                var d = ObjC.Call(ObjC.Call(ObjC.Class("NSMutableDictionary"), "alloc"), "init");
-                void Put(string key, IntPtr value) { if (value != IntPtr.Zero) ObjC.Call(d, "setObject:forKey:", value, ObjC.Str(key)); }
-                Put("ApplicationName", ObjC.Str("Bridge")); Put("ApplicationVersion", ObjC.Str(Sys.Version)); Put("Version", ObjC.Str(""));
-                Put("Copyright", ObjC.Str("© 2026 Onur AVCI")); Put("Credits", ObjC.Call(ObjC.Call(ObjC.Class("NSAttributedString"), "alloc"), "initWithString:", ObjC.Str("")));
-                using var png = Avalonia.Platform.AssetLoader.Open(new Uri("avares://Bridge/Assets/Bridge-512.png")); using var m = new MemoryStream(); png.CopyTo(m); var bytes = m.ToArray();
-                fixed (byte* b = bytes) Put("ApplicationIcon", ObjC.Call(ObjC.Call(ObjC.Class("NSImage"), "alloc"), "initWithData:", ObjC.Call(ObjC.Class("NSData"), "dataWithBytes:length:", (IntPtr)b, bytes.Length)));
-                aboutOptions = d;
-            }
-            var app = ObjC.Call(ObjC.Class("NSApplication"), "sharedApplication");
-            ObjC.Call(app, "activateIgnoringOtherApps:", 1);
-            return ObjC.Call(app, "orderFrontStandardAboutPanelWithOptions:", aboutOptions);
-        }), IntPtr.Zero);
-        if (clock.ElapsedMilliseconds > 1000) Log.Write("About window: " + clock.ElapsedMilliseconds + " ms");
+        var h = w.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+        return h == IntPtr.Zero || ObjC.Is(h, "isKindOfClass:", ObjC.Class("NSWindow")) ? h : ObjC.Call(h, "window");
     }
+    public static bool IsFullScreen(Window w) => Mac && Try(() => ObjC.Pool(() => ((long)ObjC.Call(Native(w), "styleMask") & (1 << 14)) != 0), false);
+    public static void ToggleFullScreen(Window w) { if (Mac) Try(() => ObjC.Pool(() => ObjC.Call(Native(w), "toggleFullScreen:", IntPtr.Zero)), IntPtr.Zero); }
 
     /// <summary>macOS' own file window, for the moments Bridge's window is hidden (during a stream). Files and folders, several at once.</summary>
     public static string[] PickFiles(string title)
@@ -294,6 +274,26 @@ public sealed class WindowWatch
         if (!twice || settled == windowed) return null;
         bool first = settled == null; settled = windowed;
         return first ? null : windowed;
+    }
+}
+
+/// <summary>
+/// Watches a window on its way out of full screen, four times a second. macOS ignores the request while it is still animating the way in:
+/// the window then fills the screen for ever although it calls itself normal. So: ask again, and give it its old size back if it needs that.
+/// </summary>
+public sealed class FullScreenExit
+{
+    public enum Do { Wait, AskAgain, GiveSizeBack, Done }
+    int ticks, outside; bool given;
+    /// <summary>full = macOS says full screen; huge = the window still covers the whole screen.</summary>
+    public Do Next(bool full, bool huge)
+    {
+        ticks++;
+        if (ticks > 80) return Do.Done;                                          // 20 seconds: nothing more to do
+        if (full) { outside = 0; return ticks % 8 == 0 ? Do.AskAgain : Do.Wait; }  // every 2 seconds
+        if (++outside < 3) return Do.Wait;                                       // let the animation settle
+        if (!huge || given) return Do.Done;
+        given = true; return Do.GiveSizeBack;
     }
 }
 

@@ -45,7 +45,7 @@ for arch in arm64 x64; do
   dotnet publish Bridge.Mac.csproj -c Release -r osx-$arch --self-contained true -p:PublishSingleFile=true -p:DebugType=none -o "$work/$arch" -nologo -v quiet
   app="$work/pack-$arch/Bridge.app"; res="$app/Contents/Resources"; mkdir -p "$app/Contents/MacOS" "$res/en.lproj" "$res/tr.lproj"
   cp -R "$work/$arch/" "$app/Contents/MacOS/"
-  cp "$work/Bridge.icns" "$res/"; cp ../LICENSE "$res/LICENSE.txt"; cp Inter-OFL.txt "$res/"; sed "s/@VERSION@/$version/g" Info.plist > "$app/Contents/Info.plist"
+  cp "$work/Bridge.icns" "$res/"; cp ../LICENSE "$res/LICENSE.txt"; cp Inter-OFL.txt THIRD-PARTY.txt "$res/"; sed "s/@VERSION@/$version/g" Info.plist > "$app/Contents/Info.plist"
   echo '"NSLocalNetworkUsageDescription" = "Bridge finds your other computers on your home network and connects to them.";' > "$res/en.lproj/InfoPlist.strings"
   echo '"NSLocalNetworkUsageDescription" = "Bridge, ev ağındaki diğer bilgisayarlarını bulur ve onlara bağlanır.";' > "$res/tr.lproj/InfoPlist.strings"
   plutil -lint "$app/Contents/Info.plist" "$res"/*.lproj/InfoPlist.strings >/dev/null

@@ -111,23 +111,27 @@ action exactly once. **Alt+Tab and the Windows key** go to the other computer in
 in a window (Settings → "Alt+Tab and the Windows key go"; "always there" and "always here" are the other choices).
 While the mouse is released they always stay on this computer.
 
-## Bridge for Mac
+## Bridge on a Mac
 
-From a Mac you connect **to your Windows computers**: picture, sound, gamepad, files and shared copy-paste, with the same
-profiles, mini panel, notifications, password lock and languages. Connecting *to* a Mac isn't possible with this version.
+The Mac version connects **from the Mac to your Windows PC**: you see and use the PC in a window or full screen, with sound, gamepad,
+files and shared copy-paste. It needs **Moonlight on the Mac** and **Bridge on the PC**. It can't be used the other way round: nobody can
+connect *to* a Mac with it.
 
-1. Bridge has to be installed and set up on the Windows computer (see above).
-2. Open the `.dmg` (Apple Silicon: `arm64`, Intel: `x64`; macOS 14 or newer) and drag Bridge into Applications. It isn't signed
-   with an Apple certificate, so macOS blocks the first start: System Settings → Privacy & Security → **Open Anyway**.
-3. Bridge never installs anything itself. It shows what is missing and opens the official pages of
-   [Moonlight](https://github.com/moonlight-stream/moonlight-qt/releases/latest) (needed) and
-   [Tailscale](https://tailscale.com/download/mac) (optional: from outside home, files, shared copy-paste).
-4. Press **Add computer**, pick the Windows computer, type its Bridge password, then **Connect**.
-
-Different from Windows: Moonlight's own shortcuts (⌃⌥⇧ + letter) can't be changed, only the panel's (⌃⇧X); ⌘Tab and the other
-system shortcuts go together; the stream window's place and size aren't remembered; switching between window and full screen from
-the panel reopens the picture (⌃⌥⇧X does it at once). Settings and log are in `~/Library/Application Support/Creaps/Bridge`, the
-password's salted hash is in your keychain.
+- Download `Bridge-<version>-Mac-arm64.dmg` (Apple Silicon: M1 and later) or `Bridge-<version>-Mac-x64.dmg` (Intel) from the release page,
+  open it and drag Bridge to Applications. Needs macOS 14 or later.
+- Bridge has no paid Apple certificate yet, so macOS stops it the first time: choose **Done**, then
+  **System Settings → Privacy & Security → Open Anyway**. macOS may ask again after an update.
+- On the PC, install Bridge and finish its setup (see [Installation](#installation)).
+- On the Mac, get [Moonlight](https://github.com/moonlight-stream/moonlight-qt/releases/latest), drag it to Applications and open it once.
+  Bridge says so when it is missing, but never installs anything itself.
+- [Tailscale](https://tailscale.com/download/mac) is optional: from outside home, for sending files and for shared copy-paste, use it on both
+  computers with the same account.
+- Press **Add computer…**, pick the PC, type its Bridge password, then **Connect**. When macOS asks about devices on your local network,
+  allow Bridge.
+- Different from Windows: Moonlight's own shortcuts (⌃⌥⇧ + letter) can't be changed, only the mini panel's (⌃⇧X); ⌘Tab and the other system
+  shortcuts go together; the place and size of the stream window aren't remembered.
+- Settings and log: `~/Library/Application Support/Creaps/Bridge`; the password's salted hash is in your keychain. The Mac version is in
+  `Mac/` (Avalonia, .NET 10); `Mac/package.sh` builds it on a Mac.
 
 ## Kopru compatibility
 
@@ -176,9 +180,8 @@ Nothing extra is needed: Bridge is C# 5 for .NET Framework 4.8 and is compiled w
 - **`Package.cmd`**: builds without test code and makes `Dist\Bridge-<version>-Setup.exe` (and its `.sha256`) with the
   Creaps Installer's `creaps-pack.exe` (found at `..\CreapsInstaller\Dist\` or through the `CREAPS_PACK` variable).
 
-- **Mac:** `Mac/package.sh` on a Mac with the .NET 10 SDK makes a `.dmg` and a `.zip` for Apple Silicon and Intel. The screens are
-  Avalonia ([MIT](https://github.com/AvaloniaUI/Avalonia/blob/master/licence.md)), the font is Inter ([SIL OFL 1.1](Mac/Inter-OFL.txt)); how computers talk, speeds, settings and texts
-  are the same files as on Windows ([docs/PROTOCOL.md](docs/PROTOCOL.md)).
+- **Mac:** `Mac/package.sh` on a Mac with the .NET 10 SDK makes a `.dmg` and a `.zip` for Apple Silicon and Intel. How computers talk
+  ([docs/PROTOCOL.md](docs/PROTOCOL.md)), speeds, settings and texts are the same files as on Windows.
 
 Layout: `src\` code (`UpdateCheck.cs` is the shared Creaps update check), `Localization\Strings.en.txt` /
 `Strings.tr.txt` texts (embedded in the exe), `Installer\manifest.json` the installer description, `docs\` screenshots.
@@ -190,6 +193,10 @@ Bridge doesn't include or modify any of these; it downloads the official install
 [Moonlight](https://github.com/moonlight-stream/moonlight-qt) (GPL-3.0),
 [Tailscale](https://github.com/tailscale/tailscale) (BSD-3-Clause),
 [ViGEmBus](https://github.com/nefarius/ViGEmBus) (BSD-3-Clause).
+
+The Mac version contains the .NET runtime, Avalonia, SkiaSharp and HarfBuzzSharp (MIT license) and the font Inter (SIL Open Font License 1.1);
+the texts are in [Mac/THIRD-PARTY.txt](Mac/THIRD-PARTY.txt) and [Mac/Inter-OFL.txt](Mac/Inter-OFL.txt) and in the app. It doesn't download
+Moonlight or Tailscale, it only opens their official pages.
 
 ## License
 
