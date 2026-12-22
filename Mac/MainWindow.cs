@@ -34,7 +34,7 @@ public partial class MainWindow : Window
 
         clip = new ClipSync(ui)
         {
-            FilesArrived = (from, names) => Notifier.Show(Notes.Received(from, names.Select(PlainName).ToArray(), Files.Downloads())),
+            FilesArrived = (from, names) => Notifier.Show(Notes.Received(from, names, Files.Downloads())),
             PeerSilent = () => Notifier.Show(Notes.ClipSilent(PeerName)),
             Pulled = _ => Notifier.Show(Notes.Clipboard(PeerName)),
         };
@@ -51,9 +51,6 @@ public partial class MainWindow : Window
             else if (e.Key == Key.OemComma && Ui.Cmd(e.KeyModifiers)) { ShowSettings(); e.Handled = true; }
         };
     }
-
-    /// <summary>A name sent by another computer is only a name, never a path.</summary>
-    static string PlainName(string n) { n = n.Replace('\\', '/'); n = n[(n.LastIndexOf('/') + 1)..]; return n is "" or "." or ".." ? "_" : n; }
 
     // ---------------- window
     public void BringUp()

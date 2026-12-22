@@ -48,6 +48,7 @@ namespace Bridge
         string clipIp;       // Tailscale address of the PC being streamed, for the shared clipboard
         readonly System.Windows.Forms.Timer streamTimer;   // once a second: shared clipboard, speed coming back
         DateTime lastInStream;    // last key press or mouse move in the stream
+        DateTime streamStarted; bool brokenOff;   // the line broke and Moonlight was closed for it
         // a stream that runs below the wanted speed: the line is measured again now and then
         int wantedKbps;
         DateTime nextProbe, speedBackAt;
@@ -483,6 +484,14 @@ namespace Bridge
             double idle = InputIdleSeconds();
             if (idle < 2 && HotkeyEngine.MoonlightInFront()) lastInStream = DateTime.Now;
             clip.Poll(clipIp, InStreamIdle, cfg.ClipShare, false);
+            if (!reconnecting && !brokenOff && Sys.BrokenOff(streamStarted))
+            {
+                // the connection is gone, there is nothing left to close properly; its end (Exited) then reopens the picture
+                brokenOff = true;
+                Log.Write("the line broke: closing Moonlight's message");
+                try { streamProc.Kill(); } catch (Exception ex) { Log.Write("close Moonlight: " + ex.Message); }
+                return;
+            }
             WatchSpeed(idle);
         }
 
@@ -829,6 +838,7 @@ namespace Bridge
                 reconnecting = false;
                 bool sameClipPeer = current == c && clipIp != null;
                 current = c; currentMode = Sys.LaunchMode(displayMode, cfg); streamProc = p;
+                streamStarted = started; brokenOff = false;
                 HideConnectingWhenShown(p);
                 fitted = false;
                 WatchWindowMode(currentMode == "windowed");

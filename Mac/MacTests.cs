@@ -23,6 +23,7 @@ namespace Bridge;
 ///   --test=folder              protocol, pairing, files, settings, texts
 ///   --interop=folder           against the released Windows sources (folder from Tests\Mac\build-host.sh; Windows only)
 ///   --part=name / --part=-name only that section / all others (to run parts at the same time)
+///   --start=folder             the whole app starts, is locked and unlocked, closed, opened from the menu bar and ended
 ///   --shots=folder --lang=tr   pictures of every screen
 /// </summary>
 static class MacTests
@@ -36,19 +37,32 @@ static class MacTests
         code = 0; string V(string k) => args.FirstOrDefault(a => a.StartsWith(k))?[k.Length..];
         var tool = Environment.GetEnvironmentVariable("BRIDGE_TEST_TOOL");
         if (tool != null && args.Length > 0 && args[0] is "pair" or "stream" or "file" or "status") { code = Tool(tool, args); return true; }
-        string test = V("--test="), interop = V("--interop="), shots = V("--shots=");
-        if (test == null && interop == null && shots == null) return false;
-        var box = Path.GetFullPath(test ?? shots ?? Path.Combine(Path.GetTempPath(), "bridge-interop-" + Environment.ProcessId));
+        string test = V("--test="), interop = V("--interop="), shots = V("--shots="), start = V("--start=");
+        if (test == null && interop == null && shots == null && start == null) return false;
+        var box = Path.GetFullPath(test ?? shots ?? start ?? Path.Combine(Path.GetTempPath(), "bridge-interop-" + Environment.ProcessId));
         if (Directory.Exists(box) && Directory.EnumerateFileSystemEntries(box).Any()) { Console.WriteLine("The folder must be new or empty: " + box); code = 2; return true; }
         Directory.CreateDirectory(box);
         Eq("Sunshine's ports", (47989, 47990), (Sys.StreamPort, Sys.WebPort)); (Sys.StreamPort, Sys.WebPort) = (37989, 37990);   // a real Sunshine may run here
         Environment.SetEnvironmentVariable("CREAPS_DATA_DIR", Path.Combine(box, "data"));   // never the real settings, never the real keychain
         part = V("--part="); Sys.Offline = true; Loc.Init(V("--lang=") ?? "en");
+        if (start != null) { try { Start(); } catch (Exception e) { Check("no exception", false, e); } Console.WriteLine($"{ok} passed, {fail} failed"); code = fail == 0 ? 0 : 1; return true; }
         AppBuilder.Configure<App>().UseSkia().UseHarfBuzz().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithoutStarting();
         try { if (test != null) Engine(box); else if (interop != null) Interop(box, interop); else Shots(box, V("--lang=") ?? "en"); }
         catch (Exception e) { Check("no exception", false, e); }
         Console.WriteLine($"{ok} passed, {fail} failed"); code = fail == 0 ? 0 : 1;
         return true;
+    }
+
+    /// <summary>The whole app starts the way it does for the user (only without a screen): window, menu bar icon, menus, end.</summary>
+    static void Start()
+    {
+        var life = new Avalonia.Controls.ApplicationLifetimes.ClassicDesktopStyleApplicationLifetime { Args = Array.Empty<string>() }; bool ended = false; life.Exit += (_, _) => ended = true;
+        AppBuilder.Configure<App>().UseSkia().UseHarfBuzz().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).SetupWithLifetime(life); Pump(0.5);
+        var app = (App)Application.Current; var w = life.Windows.OfType<MainWindow>().Single(); Check("window open", w.IsVisible); var icon = TrayIcon.GetIcons(app)?.SingleOrDefault(); var menu = app.TrayMenu; int locked = menu.Items.Count;
+        Check("menu bar icon with its menu", icon != null && icon.Menu == menu && locked > 1, locked); Check("the app's own menu", NativeMenu.GetMenu(app)?.Items.Count == 3);
+        foreach (var t in w.GetVisualDescendants().OfType<TextBox>()) t.Text = "test1234"; w.GetVisualDescendants().OfType<Button>().First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == Loc.T("setup.go"))).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Pump(0.2);
+        Check("unlocked: new items, still the same menu", !w.Locked && menu.Items.Count > locked && icon.Menu == menu, menu.Items.Count); w.Lock(); Pump(0.1); Check("locked again: still the same menu", icon.Menu == menu && menu.Items.Count == locked);
+        w.Close(); Pump(0.2); Check("closed: goes on in the menu bar", !w.IsVisible && !ended); void Click(string text) => ((INativeMenuItemExporterEventsImplBridge)menu.Items.OfType<NativeMenuItem>().First(i => i.Header == text)).RaiseClicked(); Click(Loc.T("tray.open")); Pump(0.2); Check("opens again from the menu bar", w.IsVisible); Click(Loc.T("tray.exit")); Check("quits", ended);
     }
 
     /// <summary>Runs the app's real message loop (timers included) for a while, or until the condition holds.</summary>
@@ -301,6 +315,7 @@ static class MacTests
     static void Rules()
     {
         foreach (var (a, b) in new[] { ("a:b?.txt", "a_b_.txt"), ("son.", "son"), ("nul.txt", "_nul.txt"), ("com1", "_com1"), ("comic.txt", "comic.txt"), ("s\u0327.txt", "ş.txt"), ("...", "_") }) Eq("Windows name of " + a, b, MacFiles.WindowsName(a));
+        Check("a received name is never a path", ClipSync.PlainName("../../x.app") == "x.app" && ClipSync.PlainName("/Applications/x.app") == "x.app" && ClipSync.PlainName(@"C:\Windows\a.exe") == "a.exe" && ClipSync.PlainName("..") == "_" && ClipSync.PlainName("tatil .jpg") == "tatil .jpg");
         Eq("clipboard to Windows", "a\r\nb\r\nc", MacClipboard.ToWindows("a\nb\r\nc")); Eq("clipboard to Mac", "a\nb", MacClipboard.ToMac("a\r\nb")); Eq("computer name", "Deniz-MacBook", MacSys.Clean("Deniz-MacBook.local")); Eq("long computer name", 40, MacSys.Clean(new string('x', 80)).Length);
         int w = 5120, h = 2880; Sys.FitVideo(ref w, ref h); Check("5K screen: 4K picture", w == 3840 && h == 2160, w + "x" + h); w = 3024; h = 1964; Sys.FitVideo(ref w, ref h); Check("MacBook screen as it is", w == 3024 && h == 1964); w = 5120; h = 1440; Sys.FitVideo(ref w, ref h); Check("very wide screen", w == 4096 && h == 1152, w + "x" + h);
         MacSys.Rect4 R(double x, double y, double ww, double hh) => new() { X = x, Y = y, W = ww, H = hh }; var d = R(0, 0, 1512, 982);
@@ -339,7 +354,7 @@ static class MacTests
             w.Lock(); Pump(0.2); One<TextBox>("pw").Text = "wrong"; Press(Loc.T("lock.open")); Check("wrong password", w.Locked); One<TextBox>("pw").Text = "Abc-1234!"; Press(Loc.T("lock.open")); Check("unlocked", !w.Locked);
             var here = new Pc(w.ClipForTest); here.Copy("from the Mac"); Sys.Offline = false; var c = new Computer { Name = "OFFICE-PC", Address = ip }; w.Settings.Computers.Add(c);
             _ = w.ConnectForTest(c); Check("picture started", Pump(25, () => w.Streaming && File.Exists(Path.Combine(tool, "stream.args")))); var a = File.ReadAllText(Path.Combine(tool, "stream.args")).Split('\n'); Check("with the right options", a[1] == ip && a.Contains("--quit-after") && a.Contains("borderless") && a.Contains("--bitrate"), string.Join(" ", a)); Check("line measured first", c.LineKbps > 0, c.LineKbps);
-            Check("window hidden, menu knows", !w.IsVisible && w.MenuItems().Any(m => m.text == Loc.T("panel.quit"))); Check("text goes over", Pump(6, () => There() == "from the Mac")); CopyThere("from there"); Check("text comes over", Pump(6, () => here.Text == "from there")); if (host != null) Check("the other computer knows who is connected", host.Ask("viewer").Split('\t') is { Length: 4 } v && Host.U(v[2]) == Sys.MachineName, host.Ask("viewer"));
+            Check("window hidden, menu knows", !w.IsVisible && w.MenuItems().Any(m => m.text == Loc.T("panel.quit"))); Check("text goes over", Pump(6, () => There() == "from the Mac")); /* what is copied there before the first question counts as "was there already" */ if (there != null) Pump(6, () => there.Sync.Viewer?.Name != null); Pump(there == null ? 1.5 : 0.3); CopyThere("from there"); Check("text comes over", Pump(6, () => here.Text == "from there")); if (host != null) Check("the other computer knows who is connected", host.Ask("viewer").Split('\t') is { Length: 4 } v && Host.U(v[2]) == Sys.MachineName, host.Ask("viewer"));
             int first = w.StreamPid; w.Lock(); File.WriteAllText(Path.Combine(tool, "drop"), ""); Check("line dropped: opens again by itself, also while locked", Pump(25, () => w.Streaming && w.StreamPid != first)); Eq("one drop: no limit", 0, c.KbpsCap); Check("still locked", w.Locked); w.BringUp(); Pump(0.2); One<TextBox>("pw").Text = "Abc-1234!"; Press(Loc.T("lock.open")); int again = w.StreamPid; w.Settings.Quality = "smooth"; File.Delete(Path.Combine(tool, "stream.args")); w.Reopen(); Check("new quality: opens again", Pump(25, () => w.Streaming && w.StreamPid != again && File.Exists(Path.Combine(tool, "stream.args")))); Pump(0.1); Check("at the new size", File.ReadAllText(Path.Combine(tool, "stream.args")).Contains("x1080"));
             w.StopStream(); w.StopStream(); Check("disconnected, window back", Pump(12, () => !w.Streaming && w.IsVisible)); Check("last connection noted", c.LastUsedTime != null);
             sun.Dispose(); _ = w.ConnectForTest(c); Check("not reachable: says so", Pump(12, () => w.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == Loc.F("connect.unreachable", c.Name).Split("\n\n")[0])));

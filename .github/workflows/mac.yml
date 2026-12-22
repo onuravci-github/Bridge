@@ -22,6 +22,9 @@ jobs:
       - run: dotnet build Mac/Bridge.Mac.csproj -c Release -p:SelfTest=true -warnaserror -o test-app -nologo
       - name: Protocol, pairing, files, keychain, a whole connection
         run: ./test-app/Bridge --test=$RUNNER_TEMP/box
+      - name: The app starts, without a screen
+        if: always()
+        run: ./test-app/Bridge --start=$RUNNER_TEMP/start
       - name: Pictures of every screen, English
         if: always()
         run: ./test-app/Bridge --shots=$RUNNER_TEMP/shots/en --lang=en
@@ -41,15 +44,32 @@ jobs:
       - run: bash Mac/package.sh "$RUNNER_TEMP/out"
       - uses: actions/upload-artifact@v4
         with: { name: Bridge-Mac, path: "${{ runner.temp }}/out" }
-      - name: The packed app opens and stays open
+      - name: The packed app opens, stays open and answers when opened again
         run: |
           mkdir -p ~/Applications "$RUNNER_TEMP/x"
           ditto -x -k "$RUNNER_TEMP"/out/Bridge-*-$([ "$(uname -m)" = arm64 ] && echo arm64 || echo x64).zip ~/Applications
-          open ~/Applications/Bridge.app && sleep 25
-          screencapture -x "$RUNNER_TEMP/x/desktop.png" || true
-          cat ~/Library/Application\ Support/Creaps/Bridge/bridge.log 2>/dev/null || echo "no log"
-          pgrep -fl Bridge.app/Contents/MacOS/Bridge
-          ps -o rss=,command= -p $(pgrep -f Bridge.app/Contents/MacOS/Bridge | head -1)
+          app=~/Applications/Bridge.app; exe=$app/Contents/MacOS/Bridge; log=~/Library/Application\ Support/Creaps/Bridge/bridge.log
+          running() { ps -axo comm= | grep -cxF "$exe" || true; }
+          say() { cat "$log" 2>/dev/null || echo "no log"; cp "$log" "$RUNNER_TEMP/x/" 2>/dev/null || true; }
+          echo "--- started directly: its own error output lands here"
+          "$exe" & pid=$!
+          sleep 12
+          if ! kill -0 $pid 2>/dev/null; then say; wait $pid || echo "ended with code $?"; exit 1; fi
+          kill $pid; wait $pid || true
+          echo "--- opened like a user does"
+          open --stdout "$RUNNER_TEMP/x/out.txt" --stderr "$RUNNER_TEMP/x/err.txt" "$app" && sleep 20
+          screencapture -x "$RUNNER_TEMP/x/1-open.png" || true
+          cat "$RUNNER_TEMP/x/out.txt" "$RUNNER_TEMP/x/err.txt" || true; say
+          echo "running: $(running)"; test "$(running)" -eq 1
+          "$exe" && sleep 3   # a second start brings up the first and ends
+          echo "running after a second start: $(running)"; test "$(running)" -eq 1
+          ps -axo rss=,comm= | grep -F "$exe"
+      # a native crash leaves no message of its own: macOS writes the report a few seconds later
+      - name: Crash report
+        if: failure()
+        run: |
+          sleep 20
+          for f in ~/Library/Logs/DiagnosticReports/Bridge*.ips; do [ -f "$f" ] && { echo "== $f"; head -c 6000 "$f"; cp "$f" "$RUNNER_TEMP/x/"; }; done; true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: desktop, path: "${{ runner.temp }}/x" }

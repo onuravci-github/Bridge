@@ -180,7 +180,7 @@ public partial class MainWindow
         if (idle < 2 && StreamInFront) lastInStream = DateTime.Now;
         clip.Poll(clipIp, InStreamIdle, cfg.ClipShare, false);
         // when the line breaks, Moonlight stays open with a message until someone presses OK: close it, so Ended can reopen the picture
-        if (!dropSeen && !reconnecting && !stopAsked && (DateTime.Now - streamStarted).TotalSeconds > 6 && Sys.LastStreamEnd(streamStarted) == "drop") { dropSeen = true; MacSys.AskToQuit(streamProc); }
+        if (!dropSeen && !reconnecting && !stopAsked && Sys.BrokenOff(streamStarted)) { dropSeen = true; Close(streamProc); }
         _ = WatchSpeed(idle);
     }
 
@@ -253,6 +253,12 @@ public partial class MainWindow
         if (stopAsked || !Streaming) return;
         stopAsked = true; var p = streamProc;
         if (reconnecting) return;   // Reopen has asked already and stops there
+        Close(p);
+    }
+
+    /// <summary>Asks Moonlight to finish; if it doesn't within a few seconds (it may still be testing the network), it is closed.</summary>
+    static void Close(Process p)
+    {
         MacSys.AskToQuit(p);
         _ = Task.Run(() => { if (!p.WaitForExit(8000)) try { p.Kill(); } catch { } });
     }

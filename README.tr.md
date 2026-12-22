@@ -112,7 +112,7 @@ Bir Mac'ten **Windows bilgisayarlarına bağlanırsın**: görüntü, ses, oyun 
 profiller, mini panel, bildirimler, şifre kilidi ve dillerle. Bu sürümle bir Mac'*e* bağlanılamaz.
 
 1. Windows bilgisayarında Bridge kurulu ve kurulumu bitmiş olmalı (yukarıya bak).
-2. `.dmg` dosyasını aç (Apple Silicon: `arm64`, Intel: `x64`; macOS 13 veya üstü) ve Bridge'i Uygulamalar'a sürükle. Apple
+2. `.dmg` dosyasını aç (Apple Silicon: `arm64`, Intel: `x64`; macOS 14 veya üstü) ve Bridge'i Uygulamalar'a sürükle. Apple
    sertifikasıyla imzalı olmadığı için macOS ilk açılışı engeller: Sistem Ayarları → Gizlilik ve Güvenlik → **Yine de Aç**.
 3. Bridge kendisi hiçbir şey kurmaz. Eksik olanı gösterir ve resmî sayfasını açar:
    [Moonlight](https://github.com/moonlight-stream/moonlight-qt/releases/latest) (gerekli) ve

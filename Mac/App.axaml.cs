@@ -54,19 +54,25 @@ public partial class App : Application
 
     static NativeMenuItem Item(string text, Action act) { var i = new NativeMenuItem(text); i.Click += (_, _) => act(); return i; }
 
+    /// <summary>
+    /// The menu bar icon's one and only menu. Avalonia ties the icon to the menu it has when it is attached and ends the app when it
+    /// is given another one later ("The menu being updated does not match"): so it is set before SetIcons, then only its items change.
+    /// </summary>
+    readonly NativeMenu trayMenu = new();
+    public NativeMenu TrayMenu => trayMenu;
+
     void BuildMenu()
     {
+        trayMenu.Items.Clear();
+        foreach (var (text, act) in main.MenuItems()) if (text == null) trayMenu.Add(new NativeMenuItemSeparator()); else trayMenu.Add(Item(text, act));
         if (tray == null)
         {
             using var s = AssetLoader.Open(new Uri("avares://Bridge/Assets/menubar.png"));
-            tray = new TrayIcon { Icon = new WindowIcon(s) };
+            tray = new TrayIcon { Icon = new WindowIcon(s), ToolTipText = main.StatusLine, Menu = trayMenu };
             MacOSProperties.SetIsTemplateIcon(tray, true);
             if (!MacSys.Mac) tray.Clicked += (_, _) => main.BringUp();
             TrayIcon.SetIcons(this, new TrayIcons { tray });
         }
-        var menu = new NativeMenu();
-        foreach (var (text, act) in main.MenuItems()) if (text == null) menu.Add(new NativeMenuItemSeparator()); else menu.Add(Item(text, act));
-        tray.Menu = menu;
         tray.ToolTipText = main.StatusLine;
         MenuTexts();
     }

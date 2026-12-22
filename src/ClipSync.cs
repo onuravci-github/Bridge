@@ -203,7 +203,7 @@ namespace Bridge
 #endif
                         int n = Math.Min(r.ReadInt32(), 1000);
                         var names = new string[n];
-                        for (int i = 0; i < n; i++) names[i] = r.ReadString();
+                        for (int i = 0; i < n; i++) names[i] = PlainName(r.ReadString());
                         w.Write("OK"); w.Flush();
                         if (FilesArrived != null) ui.BeginInvoke((Action)(() => FilesArrived(from, names)));
                     }
@@ -247,6 +247,13 @@ namespace Bridge
         void OnUi(Action a)
         {
             try { if (ui.IsHandleCreated && !ui.IsDisposed) ui.Invoke(a); } catch (Exception ex) { Log.Write("clipboard ui: " + ex.Message); }
+        }
+
+        /// <summary>A name sent by another computer is only a name, never a path: "Open" must stay in the Downloads folder.</summary>
+        public static string PlainName(string n)
+        {
+            n = n.Substring(n.LastIndexOfAny(new[] { '/', '\\', ':' }) + 1).Trim();
+            return n.Trim('.').Length == 0 ? "_" : n;
         }
 
         static string ReadText(BinaryReader r)

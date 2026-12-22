@@ -117,7 +117,7 @@ From a Mac you connect **to your Windows computers**: picture, sound, gamepad, f
 profiles, mini panel, notifications, password lock and languages. Connecting *to* a Mac isn't possible with this version.
 
 1. Bridge has to be installed and set up on the Windows computer (see above).
-2. Open the `.dmg` (Apple Silicon: `arm64`, Intel: `x64`; macOS 13 or newer) and drag Bridge into Applications. It isn't signed
+2. Open the `.dmg` (Apple Silicon: `arm64`, Intel: `x64`; macOS 14 or newer) and drag Bridge into Applications. It isn't signed
    with an Apple certificate, so macOS blocks the first start: System Settings → Privacy & Security → **Open Anyway**.
 3. Bridge never installs anything itself. It shows what is missing and opens the official pages of
    [Moonlight](https://github.com/moonlight-stream/moonlight-qt/releases/latest) (needed) and

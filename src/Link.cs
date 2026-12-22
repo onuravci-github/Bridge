@@ -393,6 +393,20 @@ namespace Bridge
             catch { return "ok"; }
         }
 
+        /// <summary>
+        /// True when the line of a running stream broke. Moonlight then stays open with a message until someone presses OK, so
+        /// Bridge has to close it before it can reopen the picture. The first seconds don't count: the newest log may still be the
+        /// one of the stream before.
+        /// </summary>
+        public static bool BrokenOff(DateTime started)
+        {
+            return (DateTime.Now - started).TotalSeconds > 6 && LastStreamEnd(started) == "drop";
+        }
+
+#if LOCAL_TESTS && !MAC
+        public static string TestLogDir;
+#endif
+
         /// <summary>Moonlight writes its logs to the temp folder, on a Mac always to /tmp (its own path.cpp).</summary>
         public static string MoonlightLogDir
         {
@@ -403,6 +417,9 @@ namespace Bridge
 #endif
 #if MAC
                 if (OperatingSystem.IsMacOS()) return "/tmp";
+#endif
+#if LOCAL_TESTS && !MAC
+                if (TestLogDir != null) return TestLogDir;
 #endif
                 return Path.GetTempPath();
             }

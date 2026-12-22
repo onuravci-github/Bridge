@@ -16,6 +16,8 @@ public static class Ui
     {
         Text = text, FontSize = size, Foreground = Res(color), FontWeight = weight == default ? FontWeight.Normal : weight, Margin = margin,
         TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center,
+        // lines with ⌘ or ⌃ come from other fonts on a Mac: a fixed height keeps them even and the accents on Ğ and İ whole
+        LineHeight = wrap ? Math.Round(size * 1.38) : double.NaN,
     };
 
     public static GlyphIcon Icon(string glyph, double size = 15, string color = null) => new()
