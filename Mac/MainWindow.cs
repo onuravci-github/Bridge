@@ -34,7 +34,9 @@ public partial class MainWindow : Window
         root.Children.Add(page); Content = root;
         var last = (cfg.MacWindow ?? "").Split(',').Select(x => int.TryParse(x, out int v) ? v : -1).ToArray();
         if (last.Length == 4 && last[2] >= MinWidth && last[3] >= MinHeight) { Width = last[2]; Height = last[3]; lastPlace = new PixelPoint(last[0], last[1]); }
-        Opened += (_, _) => FitToScreen();
+        Opened += (_, _) => { FitToScreen(); NotePlace(); };
+        PositionChanged += (_, _) => NotePlace(); SizeChanged += (_, _) => NotePlace();
+        PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty) stateChanged = DateTime.Now; };
         SetupMenus();
 
         clip = new ClipSync(ui)
@@ -70,11 +72,24 @@ public partial class MainWindow : Window
         Position = new PixelPoint(s.WorkingArea.X + (int)((s.WorkingArea.Width - Width * k) / 2), s.WorkingArea.Y);
     }
 
+    string place; DateTime stateChanged;
+
+    /// <summary>
+    /// Remembers size and place of the normal window. On the way into and out of full screen macOS reports the size of the whole screen
+    /// for a while although the window calls itself normal: that must not become the size of the next start.
+    /// </summary>
+    void NotePlace()
+    {
+        if (!IsVisible || WindowState != WindowState.Normal || (DateTime.Now - stateChanged).TotalSeconds < 3) return;
+        double k = DesktopScaling;
+        if (Screens.ScreenFromWindow(this) is { } s && Width >= s.Bounds.Width / k - 1 && Height >= s.Bounds.Height / k - 40) return;
+        place = $"{Position.X},{Position.Y},{(int)Width},{(int)Height}";
+    }
+
     void KeepPlace()
     {
-        if (WindowState != WindowState.Normal || !IsVisible) return;
-        var now = $"{Position.X},{Position.Y},{(int)Width},{(int)Height}";
-        if (cfg.MacWindow != now && !string.IsNullOrEmpty(cfg.PassHash)) { cfg.MacWindow = now; cfg.Save(); }
+        NotePlace();
+        if (place != null && cfg.MacWindow != place && !string.IsNullOrEmpty(cfg.PassHash)) { cfg.MacWindow = place; cfg.Save(); }
     }
 
     void Zoom() { if (WindowState != WindowState.FullScreen) WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; }
@@ -134,6 +149,9 @@ public partial class MainWindow : Window
         if (!locked) { RefreshStatus(); if (!Sys.Offline) statusTimer.Start(); }
         lockBox?.Focus();
         ShowPending();
+        // coming back from the menu bar the app may not be allowed to the front yet: ask once more, or typed keys and ⌘V would go
+        // to the app that was in front before
+        if (MacSys.Mac) DispatcherTimer.RunOnce(() => { if (IsVisible && !IsActive && WindowState != WindowState.Minimized) Activate(); }, TimeSpan.FromSeconds(0.4));
     }
 
     bool leavingFull;

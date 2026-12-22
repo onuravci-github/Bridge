@@ -222,16 +222,33 @@ public static unsafe class MacSys
         Try(() => ObjC.Pool(() => ObjC.Is(ObjC.Call(ObjC.Class("NSApplication"), "sharedApplication"), "setActivationPolicy:", on ? 0 : 1)), false);
     }
 
-    /// <summary>The system's own About window: icon, version and copyright from Info.plist.</summary>
+    static IntPtr aboutOptions;
+
+    /// <summary>
+    /// The system's own About window. Everything it shows is handed over: left to look for it by itself (icon, credits, version), it
+    /// kept the whole app waiting for 45 seconds on a real Mac.
+    /// </summary>
     public static void ShowAbout()
     {
         if (!Mac) return;
+        var clock = Stopwatch.StartNew();
         Try(() => ObjC.Pool(() =>
         {
+            if (aboutOptions == IntPtr.Zero)
+            {
+                var d = ObjC.Call(ObjC.Call(ObjC.Class("NSMutableDictionary"), "alloc"), "init");
+                void Put(string key, IntPtr value) { if (value != IntPtr.Zero) ObjC.Call(d, "setObject:forKey:", value, ObjC.Str(key)); }
+                Put("ApplicationName", ObjC.Str("Bridge")); Put("ApplicationVersion", ObjC.Str(Sys.Version)); Put("Version", ObjC.Str(""));
+                Put("Copyright", ObjC.Str("© 2026 Onur AVCI")); Put("Credits", ObjC.Call(ObjC.Call(ObjC.Class("NSAttributedString"), "alloc"), "initWithString:", ObjC.Str("")));
+                using var png = Avalonia.Platform.AssetLoader.Open(new Uri("avares://Bridge/Assets/Bridge-512.png")); using var m = new MemoryStream(); png.CopyTo(m); var bytes = m.ToArray();
+                fixed (byte* b = bytes) Put("ApplicationIcon", ObjC.Call(ObjC.Call(ObjC.Class("NSImage"), "alloc"), "initWithData:", ObjC.Call(ObjC.Class("NSData"), "dataWithBytes:length:", (IntPtr)b, bytes.Length)));
+                aboutOptions = d;
+            }
             var app = ObjC.Call(ObjC.Class("NSApplication"), "sharedApplication");
             ObjC.Call(app, "activateIgnoringOtherApps:", 1);
-            return ObjC.Call(app, "orderFrontStandardAboutPanel:", IntPtr.Zero);
+            return ObjC.Call(app, "orderFrontStandardAboutPanelWithOptions:", aboutOptions);
         }), IntPtr.Zero);
+        if (clock.ElapsedMilliseconds > 1000) Log.Write("About window: " + clock.ElapsedMilliseconds + " ms");
     }
 
     /// <summary>macOS' own file window, for the moments Bridge's window is hidden (during a stream). Files and folders, several at once.</summary>

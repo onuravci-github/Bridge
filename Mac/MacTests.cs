@@ -512,30 +512,77 @@ return small.Select(x => "small: " + x).Concat(cut.Select(x => "cut: " + x)).Con
         return ObjC.Is(ObjC.Call(ObjC.Call(ObjC.Class("NSApplication"), "sharedApplication"), "mainMenu"), "performKeyEquivalent:", e);
     });
 
-    /// <summary>The real app on a real Mac screen, with its own data folder. The clipboard is only written with a word of the test's own.</summary>
+    /// <summary>
+    /// The real app on a real Mac screen, opened the way a user opens it (mac.yml), with its own data folder. Every step has its own limit
+    /// and says what it waited for; a step that fails doesn't stop the others. The clipboard is only written with a word of the test's own.
+    /// </summary>
     static int Live(string box)
     {
         if (!OperatingSystem.IsMacOS()) { Console.WriteLine("needs a Mac"); return 0; }
-        new Thread(() => { Thread.Sleep(90_000); Console.WriteLine("FAIL  timed out"); Environment.Exit(1); }) { IsBackground = true }.Start();
-        void Picture(string n) { using var p = Process.Start("/usr/sbin/screencapture", new[] { "-x", Path.Combine(box, n + ".png") }); p.WaitForExit(15_000); }
-        void Later(double s, Action a) => DispatcherTimer.RunOnce(() => { try { a(); } catch (Exception e) { Check("no exception", false, e); Environment.Exit(1); } }, TimeSpan.FromSeconds(s));
+        string now = "start"; var since = Stopwatch.StartNew(); double limit = 30; var all = Stopwatch.StartNew(); bool told = false;
+        void End() { Console.WriteLine($"{ok} passed, {fail} failed"); Console.Out.Flush(); Environment.Exit(fail == 0 ? 0 : 1); }
+        // the app's own thread can't report that it hangs
+        new Thread(() =>
+        {
+            while (true)
+            {
+                Thread.Sleep(500); double s = since.Elapsed.TotalSeconds;
+                if (s > limit + 5 && !told) { told = true; Check("the app answers during: " + now, false, $"{s:0} s without an answer, still waiting"); }
+                if (s > limit + 90 || all.Elapsed.TotalSeconds > 300) { Check("the test reached its end", false, "stopped at: " + now); End(); }
+            }
+        }) { IsBackground = true }.Start();
         void Turn(double s) { var f = new DispatcherFrame(); DispatcherTimer.RunOnce(() => f.Continue = false, TimeSpan.FromSeconds(s)); Dispatcher.UIThread.PushFrame(f); }
-        Program.Build().AfterSetup(_ => Later(3, () =>
+        // does something, then waits until the result is there
+        bool Step(string name, double seconds, Action act, Func<bool> done, Func<object> state = null)
+        {
+            now = name; limit = seconds; since.Restart(); told = false; bool good = false; string error = null; double busy = 0;
+            try { act?.Invoke(); busy = since.Elapsed.TotalSeconds; do { good = done(); if (!good) Turn(0.1); } while (!good && since.Elapsed.TotalSeconds < seconds); }
+            catch (Exception e) { error = e.GetType().Name + ": " + e.Message; }
+            string info = $"{since.Elapsed.TotalSeconds:0.0} s" + (busy > 1 ? $", the app was busy for {busy:0.0} s" : "") + (good ? "" : $", limit {seconds:0} s"); if (state != null) try { info += ", " + state(); } catch { }
+            Check(name, good, error ?? info); return good;
+        }
+        void Picture(string n) { now = "picture " + n; limit = 20; since.Restart(); told = false; Turn(0.3); using var p = Process.Start("/usr/sbin/screencapture", new[] { "-x", Path.Combine(box, n + ".png") }); if (!p.WaitForExit(15_000)) Check("picture " + n, false, "screencapture took longer than 15 s"); }
+        void Tool(string exe, params string[] a) { using var p = Process.Start(exe, a); }   // not waited for: "open" may itself be waiting for this app
+
+        void Run()
         {
             var app = (App)Application.Current; if (app.ApplicationLifetime is not Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime life) return; var w = life.Windows.OfType<MainWindow>().Single();
-            Check("window open, inside the usable screen", w.IsVisible && w.Screens.ScreenFromWindow(w) is { } s && s.WorkingArea.Contains(w.Position) && w.Position.Y + w.Bounds.Height * w.DesktopScaling <= s.WorkingArea.Bottom + 1, w.Position + " " + w.Bounds.Size); Picture("1-setup");
-            var bar = NativeMenu.GetMenu(app); Eq("app menu", string.Join(" | ", new[] { "mac.bar.about", "mac.tray.settings", "mac.bar.check", "mac.bar.services", "mac.bar.hide", "mac.bar.hideothers", "mac.bar.showall", "tray.exit" }.Select(Loc.T)), Names(bar.Items)); Check("window menus are in the menu bar", NativeMenu.GetIsNativeMenuExported(w));
-            var pw = w.GetVisualDescendants().OfType<TextBox>().Where(t => t.IsEffectivelyVisible).ToList(); pw[0].Focus(); MacClipboard.SetText("test1234"); Check("⌘V is the menu's", MenuKey('v', 9)); Turn(0.6); Eq("⌘V pastes once", "test1234", pw[0].Text); foreach (var t in pw) t.Text = "test1234"; Turn(0.2);
-            w.GetVisualDescendants().OfType<Button>().First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == Loc.T("setup.go"))).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Turn(0.5);
-            w.Settings.Computers.Add(new Computer { Name = "OFFICE-PC", Address = "192.168.1.20", Favorite = true, LastUsed = DateTime.Now.ToString("o") }); w.Settings.Computers.Add(new Computer { Name = "LAPTOP", Address = "192.168.1.31" }); w.Lock(); Turn(0.2); w.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == "pw").Text = "test1234"; w.GetVisualDescendants().OfType<Button>().First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == Loc.T("lock.open"))).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Turn(1); Picture("2-main");
+            var bundle = AppContext.BaseDirectory; int cut = bundle.IndexOf(".app/", StringComparison.Ordinal); bundle = cut > 0 ? bundle[..(cut + 4)] : null;
             int Cards() => ((System.Collections.ICollection)typeof(MainWindow).GetField("cards", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(w)).Count;
-            Check("⌘, opens Settings once", MenuKey(',', 43)); Turn(0.6); Eq("one card", 1, Cards()); Picture("3-settings"); var combo = w.GetVisualDescendants().OfType<ComboBox>().First(c => c.IsEffectivelyVisible); combo.IsDropDownOpen = true; Turn(0.6); Picture("4-list"); combo.IsDropDownOpen = false; Turn(0.3); w.ShowHelp(); Turn(0.5); Picture("5-help"); w.Lock(); Turn(0.3);
-            NoteWindow.Open(Notes.Received("OFFICE-PC", new[] { "tatil.zip" }, "/x")); NoteWindow.Open(Notes.Clipboard("OFFICE-PC")); Turn(0.8); Check("notifications above the Dock, inside the screen", NoteWindow.All.Count == 2 && NoteWindow.All.All(n => n.Screens.Primary.WorkingArea.Contains(n.Position + new PixelPoint((int)(60 * n.DesktopScaling), (int)(40 * n.DesktopScaling))))); Picture("6-notes"); NoteWindow.DismissAll();
-            MacSys.ShowAbout(); Turn(1); Picture("7-about"); var win = ObjC.Call(ObjC.Call(ObjC.Class("NSApplication"), "sharedApplication"), "keyWindow"); ObjC.Call(win, "close"); Turn(0.4); w.BringUp(); Turn(0.5);
-            Check("⌘M minimizes", MenuKey('m', 46)); Turn(1.5); Check("minimized", w.WindowState == WindowState.Minimized, w.WindowState); w.BringUp(); Turn(1.2); w.WindowState = WindowState.FullScreen; Turn(2.5); Picture("8-full"); w.WindowState = WindowState.Normal; Turn(2.5);
-            Check("⌘W closes the window, not the app", MenuKey('w', 13)); Turn(1); Check("hidden", !w.IsVisible); w.BringUp(); Turn(0.8); Check("back again", w.IsVisible); Check("window size kept in the settings", w.Settings.MacWindow != null, w.Settings.MacWindow);
-            Console.WriteLine($"{ok} passed, {fail} failed"); Environment.Exit(fail == 0 ? 0 : 1);
-        })).StartWithClassicDesktopLifetime(Array.Empty<string>());
+            object Where() => (w.IsActive ? "active" : "not active") + ", in front: " + (MacSys.FrontApp == Environment.ProcessId ? "Bridge" : MacSys.FrontApp) + ", " + w.WindowState + " " + w.Position + " " + w.Bounds.Size;
+            TextBox Field(string name) => w.GetVisualDescendants().OfType<TextBox>().First(t => t.Name == name); void Press(string key) => w.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == Loc.T(key))).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            void Reopen() { if (bundle != null) Tool("/usr/bin/open", bundle); else w.BringUp(); }   // what a click on the Dock icon does
+
+            Step("window open, inside the usable screen", 15, null, () => w.IsVisible && w.Screens.ScreenFromWindow(w) is { } s && s.WorkingArea.Contains(w.Position) && w.Position.Y + w.Bounds.Height * w.DesktopScaling <= s.WorkingArea.Bottom + 1, Where);
+            Step("the window has the keyboard after the start", 10, null, () => w.IsActive, Where); if (!w.IsActive) { Reopen(); Turn(1); } Picture("1-setup");
+            Eq("app menu", string.Join(" | ", new[] { "mac.bar.about", "mac.tray.settings", "mac.bar.check", "mac.bar.services", "mac.bar.hide", "mac.bar.hideothers", "mac.bar.showall", "tray.exit" }.Select(Loc.T)), Names(NativeMenu.GetMenu(app).Items)); Check("window menus are in the menu bar", NativeMenu.GetIsNativeMenuExported(w));
+            bool taken = false; MacClipboard.SetText("test1234");
+            Step("⌘V: the password arrives", 5, () => { Field("pw1").Focus(); taken = MenuKey('v', 9); }, () => Field("pw1").Text?.Length > 0, () => (taken ? "taken by the menu, " : "not taken by the menu, ") + Where()); Turn(0.4); Eq("⌘V pastes once", "test1234", Field("pw1").Text);
+            Step("setup finishes", 5, () => { Field("pw1").Text = Field("pw2").Text = "test1234"; Press("setup.go"); }, () => !w.Locked);
+            w.Settings.Computers.Add(new Computer { Name = "OFFICE-PC", Address = "192.168.1.20", Favorite = true, LastUsed = DateTime.Now.ToString("o") }); w.Settings.Computers.Add(new Computer { Name = "LAPTOP", Address = "192.168.1.31" });
+
+            // another app is in front, the window is closed to the menu bar; then the user opens Bridge and pastes the password at once
+            w.Lock(); Step("closed, Finder in front", 10, () => { w.Close(); Tool("/usr/bin/open", "-a", "Finder"); }, () => !w.IsVisible && MacSys.FrontApp != Environment.ProcessId, Where);
+            Step("opened again from Finder: it has the keyboard", 10, Reopen, () => w.IsVisible && w.IsActive, Where);
+            Step("⌘V works at once there", 5, () => { taken = MenuKey('v', 9); }, () => Field("pw").Text == "test1234", () => (taken ? "taken by the menu, " : "not taken by the menu, ") + "field has the focus: " + Field("pw").IsFocused + ", " + Where());
+            Step("unlocked", 5, () => { Field("pw").Text = "test1234"; Press("lock.open"); }, () => !w.Locked); Picture("2-main");
+
+            Step("⌘, opens Settings", 5, () => taken = MenuKey(',', 43), () => Cards() == 1, () => taken + ", cards: " + Cards()); Turn(0.5); Eq("once", 1, Cards()); Picture("3-settings");
+            Step("a list opens", 5, () => w.GetVisualDescendants().OfType<ComboBox>().First(c => c.IsEffectivelyVisible).IsDropDownOpen = true, () => true); Picture("4-list"); w.GetVisualDescendants().OfType<ComboBox>().First().IsDropDownOpen = false; Turn(0.3); w.ShowHelp(); Picture("5-help"); w.Lock(); Turn(0.3);
+            Step("notifications above the Dock, inside the screen", 5, () => { NoteWindow.Open(Notes.Received("OFFICE-PC", new[] { "tatil.zip" }, "/x")); NoteWindow.Open(Notes.Clipboard("OFFICE-PC")); }, () => NoteWindow.All.Count == 2 && NoteWindow.All.All(n => n.IsVisible && n.Screens.Primary.WorkingArea.Contains(n.Position + new PixelPoint((int)(60 * n.DesktopScaling), (int)(40 * n.DesktopScaling)))), () => string.Join(" ", NoteWindow.All.Select(n => n.Position))); Turn(0.5); Picture("6-notes"); NoteWindow.DismissAll();
+
+            IntPtr Key() => ObjC.Call(ObjC.Call(ObjC.Class("NSApplication"), "sharedApplication"), "keyWindow"); IntPtr main = w.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero; var watch = Stopwatch.StartNew(); double took = 0;
+            Step("About window opens", 15, () => { MacSys.ShowAbout(); took = watch.Elapsed.TotalSeconds; }, () => Key() != IntPtr.Zero && Key() != main); Check("and doesn't hold up the app", took < 3, $"{took:0.0} s"); Picture("7-about");
+            Step("About window closes, Bridge has the keyboard again", 10, () => { var k = Key(); if (k != IntPtr.Zero && k != main) ObjC.Call(k, "close"); w.BringUp(); }, () => w.IsActive, Where);
+
+            Step("⌘M minimizes", 15, () => taken = MenuKey('m', 46), () => w.WindowState == WindowState.Minimized, () => taken + ", " + Where()); Turn(1);
+            Step("back from the Dock", 15, Reopen, () => w.WindowState == WindowState.Normal && w.IsActive, Where); Turn(1.5);
+            Step("full screen", 20, () => w.WindowState = WindowState.FullScreen, () => w.WindowState == WindowState.FullScreen && w.Screens.ScreenFromWindow(w) is { } s && w.Bounds.Width >= s.Bounds.Width / w.DesktopScaling - 1, Where); Turn(2); Picture("8-full");
+            Step("back to a window of the old size", 20, () => w.WindowState = WindowState.Normal, () => w.WindowState == WindowState.Normal && Math.Abs(w.Bounds.Width - 600) < 3 && Math.Abs(w.Bounds.Height - 720) < 32, Where); Turn(2);
+            Step("⌘W closes the window, not the app", 10, () => taken = MenuKey('w', 13), () => !w.IsVisible, () => taken + ", " + Where()); Check("the next start gets the normal size, not the full screen", w.Settings.MacWindow?.Split(',') is { Length: 4 } q && q[2] == "600", w.Settings.MacWindow);
+            Step("opens again", 10, Reopen, () => w.IsVisible && w.IsActive, Where); Picture("9-again");
+        }
+        Program.Build().AfterSetup(_ => DispatcherTimer.RunOnce(() => { try { Run(); } catch (Exception e) { Check("no exception", false, now + ": " + e); } End(); }, TimeSpan.FromSeconds(2))).StartWithClassicDesktopLifetime(Array.Empty<string>());
         return 1;
     }
 
