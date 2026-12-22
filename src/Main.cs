@@ -421,7 +421,14 @@ namespace Bridge
         /// <summary>"HOOK is connected to this PC · 12 min · no activity for 5 min".</summary>
         string HostLine()
         {
-            string name = null; int idle = -1;
+            string name; int idle;
+            HostViewer(out name, out idle);
+            return Notes.HostLine(name, DateTime.Now - hostSince, idle);
+        }
+
+        void HostViewer(out string name, out int idle)
+        {
+            name = null; idle = -1;
             var v = clip.Viewer;
             if (v != null && v.Seen >= hostSince.AddMinutes(-1))
             {
@@ -430,10 +437,9 @@ namespace Bridge
                 // reports come every second; without a fresh one the idle time is unknown
                 if ((DateTime.Now - v.Seen).TotalSeconds < 15) idle = v.IdleSeconds;
             }
-            return Notes.HostLine(name, DateTime.Now - hostSince, idle);
         }
 
-        /// <summary>Someone is connected to this PC: a small label on the screen, a green dot on the tray icon, the main window's first line.</summary>
+        /// <summary>Someone is connected to this PC: a large card on the screen, a green dot on the tray icon, the main window's first line.</summary>
         void ShowHostSession()
         {
             if (exiting) return;
@@ -446,9 +452,11 @@ namespace Bridge
             if (line != null && !cfg.HostBadgeOff)
             {
                 if (badge == null) badge = new HostBadge();
-                badge.Say(line);
+                string name; int idle;
+                HostViewer(out name, out idle);
+                badge.Say(Notes.HostTitle(name), Notes.HostDetail(DateTime.Now - hostSince, idle));
             }
-            else if (badge != null) badge.Hide();
+            else if (badge != null) badge.Away();
         }
 
         public void HostBadgeChanged() { ShowHostSession(); }

@@ -1,19 +1,22 @@
 using System;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace Bridge
 {
     /// <summary>
-    /// "HOOK is connected to this PC": a small label at the bottom of the main screen while another PC streams this one.
+    /// "HOOK is connected to this PC": a large card, drawn like Bridge's notifications, in the bottom right corner of the main screen, on top of everything for as long as another PC streams this one.
     /// Only the person sitting here sees it: Windows leaves it out of screen capture, so it is not in the streamed picture.
     /// Clicks go through it (the other side can't see that something is there), and it never takes focus.
     /// </summary>
     public sealed class HostBadge : Form
     {
-        string line = "";
+        const float Larger = 1.5f;   // than a notification
+        string line = "", more = "";
+        Bitmap picture;
+        NoteLayout lay;
+        readonly Timer keep = new Timer { Interval = 1000 };
         bool? hidden;   // left out of screen capture? (Windows 10 2004 and newer)
 
         public HostBadge()
@@ -22,10 +25,12 @@ namespace Bridge
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
+            // The card's own picture, cut out along its edge: Windows can't keep a window with per-pixel transparency
+            // (what the notifications use, for their shadow) out of screen capture.
             BackColor = Theme.Card;
-            Font = Theme.F(9.5f, FontStyle.Bold);
             DoubleBuffered = true;
-            Opacity = 0.92;
+            Opacity = 0.97;
+            keep.Tick += delegate { Keep(); };
             Text = "Bridge";
         }
 
@@ -55,15 +60,17 @@ namespace Bridge
             }
         }
 
-        public void Say(string text)
+        /// <summary>title: who is connected (large); detail: for how long, and whether they are idle.</summary>
+        public void Say(string title, string detail)
         {
             if (!HiddenFromCapture) return;
-            if (text != line || !Visible)
+            if (title != line || detail != more || picture == null)
             {
-                line = text;
-                var size = TextRenderer.MeasureText(line, Font);
-                Size = new Size(size.Width + Theme.P(44), Theme.P(32));
-                using (var p = NoteArt.Round(new RectangleF(0, 0, Width, Height), Height / 2f))
+                line = title; more = detail;
+                Clear();
+                picture = NoteArt.Render(new Note { Kind = NoteKind.Connected, Title = line, Text = more }, Theme.Scale * Larger, NoteArt.HoverNone, 1, out lay);
+                Size = lay.Card.Size;
+                using (var p = NoteArt.Round(new RectangleF(0, 0, Width, Height), Theme.Scale * Larger * 14))
                 {
                     var old = Region;
                     Region = new Region(p);
@@ -71,21 +78,39 @@ namespace Bridge
                 }
                 Invalidate();
             }
-            var wa = Screen.PrimaryScreen.WorkingArea;
-            Location = new Point(wa.Left + (wa.Width - Width) / 2, wa.Bottom - Height - Theme.P(10));
             if (!Visible) Show();
-            // other always-on-top windows may have covered it meanwhile
-            SetWindowPos(Handle, (IntPtr)(-1), 0, 0, 0, 0, 0x1 | 0x2 | 0x10 /*NOSIZE, NOMOVE, NOACTIVATE*/);
+            Keep();
+            keep.Start();
+        }
+
+        /// <summary>Bottom right of the main screen, above everything: full-screen windows, "show desktop" and other always-on-top windows may have covered it.</summary>
+        void Keep()
+        {
+            var at = Place();
+            SetWindowPos(Handle, (IntPtr)(-1), at.X, at.Y, 0, 0, 0x1 | 0x10 | 0x40 /*NOSIZE, NOACTIVATE, SHOWWINDOW*/);
+        }
+
+        Point Place()
+        {
+            var wa = Screen.PrimaryScreen.WorkingArea;
+            return new Point(wa.Right - Theme.P(10) - Width, wa.Bottom - Theme.P(10) - Height);
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            float d = Theme.P(10);
-            using (var b = new SolidBrush(Theme.Green)) g.FillEllipse(b, Theme.P(15), (Height - d) / 2f, d, d);
-            TextRenderer.DrawText(g, line, Font, new Rectangle(Theme.P(30), 0, Width - Theme.P(36), Height), Theme.Text,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+            if (picture != null) e.Graphics.DrawImage(picture, new Rectangle(0, 0, Width, Height), lay.Card, GraphicsUnit.Pixel);
+        }
+
+        void Clear() { if (picture != null) { picture.Dispose(); picture = null; } }
+
+        /// <summary>Nobody is connected any more. The only way it goes away: hidden by anything else, it comes back within a second.</summary>
+        public void Away() { keep.Stop(); Hide(); }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) keep.Dispose();
+            Clear();
+            base.Dispose(disposing);
         }
 
         [DllImport("user32.dll", SetLastError = true)] static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint affinity);

@@ -179,6 +179,15 @@ namespace Bridge
             return s;
         }
 
+        /// <summary>The same in two parts, for the large card on the screen.</summary>
+        public static string HostTitle(string name) { return Loc.F("host.viewer", name ?? Loc.T("host.viewer.unknown")); }
+        public static string HostDetail(TimeSpan length, int idleSeconds)
+        {
+            var s = Duration(length);
+            if (idleSeconds >= 60) s += "  \u00B7  " + Loc.F("host.viewer.idle", Duration(TimeSpan.FromSeconds(idleSeconds)));
+            return s;
+        }
+
         public static Note ClipSilent(string who)
         {
             return new Note { Kind = NoteKind.Warning, Important = true, Title = Loc.T("clip.silent.title"), Text = Loc.F("clip.silent.text", who), Seconds = 9 };
