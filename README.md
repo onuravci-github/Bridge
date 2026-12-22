@@ -111,6 +111,24 @@ action exactly once. **Alt+Tab and the Windows key** go to the other computer in
 in a window (Settings → "Alt+Tab and the Windows key go"; "always there" and "always here" are the other choices).
 While the mouse is released they always stay on this computer.
 
+## Bridge for Mac
+
+From a Mac you connect **to your Windows computers**: picture, sound, gamepad, files and shared copy-paste, with the same
+profiles, mini panel, notifications, password lock and languages. Connecting *to* a Mac isn't possible with this version.
+
+1. Bridge has to be installed and set up on the Windows computer (see above).
+2. Open the `.dmg` (Apple Silicon: `arm64`, Intel: `x64`; macOS 13 or newer) and drag Bridge into Applications. It isn't signed
+   with an Apple certificate, so macOS blocks the first start: System Settings → Privacy & Security → **Open Anyway**.
+3. Bridge never installs anything itself. It shows what is missing and opens the official pages of
+   [Moonlight](https://github.com/moonlight-stream/moonlight-qt/releases/latest) (needed) and
+   [Tailscale](https://tailscale.com/download/mac) (optional: from outside home, files, shared copy-paste).
+4. Press **Add computer**, pick the Windows computer, type its Bridge password, then **Connect**.
+
+Different from Windows: Moonlight's own shortcuts (⌃⌥⇧ + letter) can't be changed, only the panel's (⌃⇧X); ⌘Tab and the other
+system shortcuts go together; the stream window's place and size aren't remembered; switching between window and full screen from
+the panel reopens the picture (⌃⌥⇧X does it at once). Settings and log are in `~/Library/Application Support/Creaps/Bridge`, the
+password's salted hash is in your keychain.
+
 ## Kopru compatibility
 
 Bridge is Kopru 3.5 under a new name, with English/Turkish and an installer. Everything the two computers say to each
@@ -157,6 +175,10 @@ Nothing extra is needed: Bridge is C# 5 for .NET Framework 4.8 and is compiled w
   is renamed to `Bridge.old.exe` and removed on the next start). Output goes to `build.log`.
 - **`Package.cmd`**: builds without test code and makes `Dist\Bridge-<version>-Setup.exe` (and its `.sha256`) with the
   Creaps Installer's `creaps-pack.exe` (found at `..\CreapsInstaller\Dist\` or through the `CREAPS_PACK` variable).
+
+- **Mac:** `Mac/package.sh` on a Mac with the .NET 10 SDK makes a `.dmg` and a `.zip` for Apple Silicon and Intel. The screens are
+  Avalonia ([MIT](https://github.com/AvaloniaUI/Avalonia/blob/master/licence.md)); how computers talk, speeds, settings and texts
+  are the same files as on Windows ([docs/PROTOCOL.md](docs/PROTOCOL.md)).
 
 Layout: `src\` code (`UpdateCheck.cs` is the shared Creaps update check), `Localization\Strings.en.txt` /
 `Strings.tr.txt` texts (embedded in the exe), `Installer\manifest.json` the installer description, `docs\` screenshots.

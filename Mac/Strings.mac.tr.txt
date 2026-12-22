@@ -1,0 +1,99 @@
+# Bridge on a Mac - Turkish texts that differ from the Windows version or exist only here. Same keys as Strings.mac.en.txt.
+
+# ---- instead of the Windows words
+err.nomoonlight=Bu Mac'te henüz Moonlight yok. İndirme sayfasından al, Uygulamalar'a sürükle ve bir kez aç.
+pair.unreachable=Bilgisayara ulaşılamadı.\nO bilgisayar açık mı, Bridge (veya Köprü) kurulu mu, ikiniz aynı ağda (veya Tailscale'de) mısınız? macOS yerel ağdaki aygıtları sorduysa Bridge'e izin ver.
+connect.unreachable={0} şu an ulaşılamıyor.\n\nO bilgisayar açık mı ve Bridge'de (veya Köprü'de) "bağlantılara açık" mı?\n\nÖyleyse Sistem Ayarları > Gizlilik ve Güvenlik > Yerel Ağ bölümünde Bridge'e izin verildiğine bak.
+main.ts.missing=Ev dışından bağlanmak için Tailscale'i kur (bu Mac'e ve diğer bilgisayara).
+main.ts.install=İndir
+main.empty=Henüz bilgisayar eklemedin.\n\nWindows bilgisayarına da Bridge'i kur, sonra burada "Bilgisayar ekle"ye bas.
+clip.silent.text={0} bilgisayarındaki Bridge yanıt vermiyor. Orada Bridge'in açık olduğuna bak (saatin yanındaki simge).
+tray.exit=Bridge'den çık
+tray.bg.text=Menü çubuğundaki simgesinden açabilirsin. Tamamen kapatmak için oradan Bridge'den çık'ı seç.
+ts.howto=Tailscale açılıyor. Menü çubuğundaki simgesine tıkla ve giriş yap (Google, Microsoft vb. hesabınla).\n\nWindows bilgisayarında Bridge'in ana sayfasında Kur'a bas ve aynı hesapla giriş yap. Sonra o bilgisayar 100.x.x.x adresiyle görünür; her yerden bağlanabilirsin.
+setup.intro=Bu Mac'teki Bridge için bir şifre belirle. Bridge'i açarken sorulur; böylece başkası buradan bilgisayarlarına ulaşamaz.
+setup.go=Başla
+lock.open=Kilidi aç
+add.intro=Bağlanmak istediğin Windows bilgisayarında Bridge (veya Köprü) kurulu ve açık olmalı.
+set.autostart=Oturum açılınca başlat
+set.tray=Kapatınca menü çubuğunda kalsın
+set.audio.here=Sadece bu Mac'te
+set.audio.both=İki bilgisayarda da
+set.keys=⌘Tab ve sistem kısayolları
+set.keys.hint=⌘ karşıda Windows tuşu olur. Mouse bırakılmışken ({0}) hepsi bu Mac'te kalır. Panelden değiştirince görüntü yeniden açılır.
+keys.fullscreen=Tam ekranda karşıya, pencerede bana (önerilen)
+keys.never=Her zaman bende (bu Mac)
+panel.tofull=Tam ekran (görüntü yeniden açılır)
+panel.towindow=Pencerede (görüntü yeniden açılır)
+panel.send=Dosya veya klasör gönder
+panel.audio.here=Ses: sadece bu Mac'te
+panel.audio.menu.here=Ses sadece bu Mac'te
+files.nots=Dosya göndermek için iki bilgisayarda da Tailscale lazım.\n\nBridge'in ana sayfasındaki Tailscale uyarısı ile kur (aynı hesapla).
+note.showfolder=Finder'da göster
+hk.press=Tuşlara bas...
+hk.invalid=⌃, ⌥ veya ⌘ ile birlikte bir harf ya da rakam seç (veya tek başına F1-F12). ⌃⌥⇧ ile Q, X, Z, M, S, D, C, V, L, E ve K Moonlight'ın.
+upd.launchfail=Güncelleme kurulamadı; hiçbir şey değişmedi. Sonra tekrar dene.
+
+# ---- main window
+mac.status.ready=Bu Mac: bağlanmaya hazır
+mac.status.streaming={0} bilgisayarına bağlı
+mac.status.nomoonlight=Bu Mac: Moonlight eksik
+mac.status.sub=Bu Mac'ten Windows bilgisayarlarına bağlanırsın.
+mac.help=Yardım
+mac.ml.missing=Görüntü ücretsiz Moonlight uygulamasıyla gelir. İndir, Uygulamalar'a sürükle ve bir kez aç.
+mac.ml.get=İndir
+mac.connected.panel=Panel
+mac.keychain.title=macOS, Bridge'in şifresini okumasına izin vermedi
+mac.keychain.text=Bridge şifresini (yalnızca karıştırılmış bir denetim değeri olarak) anahtar zincirinde saklar. macOS bunu güncellemeden sonra yeniden sorabilir: orada Mac'inin şifresini yaz ve "Her Zaman İzin Ver"i seç.
+mac.keychain.retry=Tekrar dene
+mac.keychain.save=Şifre anahtar zincirine kaydedilemedi. Tekrar dene.
+mac.setup.parts=Bridge'in kullandıkları
+mac.setup.ml=Moonlight, karşı bilgisayarın görüntüsünü gösterir
+mac.setup.ts=Tailscale: ev dışından erişim, dosya ve ortak pano (isteğe bağlı)
+mac.setup.found=Kurulu
+mac.setup.again=Ayarların burada ama şifre bu Mac'in anahtar zincirinde yok. Yeni bir şifre seç; bilgisayarların listede kalır.
+mac.ok=Tamam
+mac.cancel=Vazgeç
+mac.close=Kapat
+mac.drop=Bırak, {0} bilgisayarına gönderilsin
+
+# ---- menu bar
+mac.tray.panel=Mini panel
+mac.tray.settings=Ayarlar...
+
+# ---- settings
+mac.set.panelkey=Mini panel kısayolu
+mac.set.panelkey.hint=Bağlıyken çalışır.
+mac.set.panelkey.taken=Bu kısayolu başka bir uygulama kullanıyor. Panel, menü çubuğundaki simgeden de açılır.
+mac.set.key.change=Değiştir
+mac.set.key.default=Varsayılan
+
+# ---- updates
+mac.upd.move=Bridge yalnızca Uygulamalar'dayken kendini güncelleyebilir. Kapat, oraya sürükle ve yeniden aç.
+mac.upd.norights=Bu Mac'in Uygulamalar klasöründeki uygulamaları değiştirme iznin yok. Yeni sürümü sayfasından indir ve bir yöneticiden kurmasını iste.
+mac.upd.page=İndirme sayfasını aç
+mac.upd.notarrived=Bridge {0} kurulamadı
+mac.set.autostart.move=Oturum açılınca başlat (Bridge Uygulamalar'dayken)
+
+# ---- help
+mac.help.start.title=Başlarken
+mac.help.start.body=1. Windows bilgisayarına Bridge'i kur ve oradaki kurulumu bitir.\n2. Bu Mac için Moonlight'ı indir, Uygulamalar'a sürükle ve bir kez aç.\n3. Burada "Bilgisayar ekle"ye bas, bilgisayarı seç ve onun Bridge şifresini yaz.\n4. Bağlan'a bas. Ev dışından erişim, dosyalar ve ortak pano için iki bilgisayarda da aynı hesapla Tailscale kullan.
+mac.help.keys.title=Bağlıyken
+mac.help.keys.body=Karşı bilgisayarda ⌃ Ctrl, ⌥ Alt olur: orada ⌘C ile değil ⌃C ile kopyala. Tam ekranda ⌘, Windows tuşudur. Panel kısayolu tam ekranda çalışmazsa önce mouse'u bırak ({0}) ve yeniden bas ya da menü çubuğundaki Bridge simgesini kullan.
+mac.help.key.quit=Bağlantıdan çık
+mac.help.key.full=Tam ekran / pencere
+mac.help.key.mouse=Mouse'u bırak / yakala
+mac.help.key.mode=Mouse modu (oyun / masaüstü)
+mac.help.key.stats=Moonlight'ın ayrıntılı istatistikleri
+mac.help.key.min=Küçült
+mac.help.files.title=Dosyalar ve pano
+mac.help.files.body=Dosya ya da klasörü bir bilgisayarın üstüne sürükle veya paneli kullan. Karşıda İndirilenler klasörüne düşer. Klasör tek bir .zip olarak gider; Windows'un dosya adında izin vermediği karakterler "_" olur. Bağlıyken bir bilgisayarda kopyaladığın metni diğerinde yapıştırabilirsin.
+mac.help.perm.title=macOS neler sorabilir
+mac.help.perm.body=Yerel ağ: evdeki bilgisayarlarını bulmak ve onlara ulaşmak için gerekir. Gelen bağlantılar (yalnızca Mac'in güvenlik duvarı açıksa): "dosya geldi" bildirimi için gerekir; yalnızca kendi Tailscale aygıtların yanıt alır. Diğer uygulamalardan yapıştırma: ortak pano için gerekir. Anahtar zinciri: Bridge'in kendi şifresi. Güncellemeden sonra macOS verdiğin izni unutabilir: evdeki bir bilgisayara artık ulaşılamıyorsa Yerel Ağ bölümünde Bridge'i kapatıp yeniden aç.
+mac.help.perm.open=Yerel Ağ ayarlarını aç
+mac.help.limits.title=Mac sürümünde olmayanlar
+mac.help.limits.body=Bir Mac'e BAĞLANILAMAZ: bu sürüm yalnızca Mac'ten Windows bilgisayarlarına bağlanır. Moonlight'ın kendi kısayolları buradan değiştirilemez, ⌘Tab ile diğer sistem kısayolları birbirinden ayrılamaz ve görüntü penceresinin yeri ile boyutu hatırlanmaz.
+
+# ---- feedback mail
+mac.feedback.subject=Bridge {0} Mac · Geri bildirim
+mac.feedback.body=Merhaba Creaps,\n\nMac'teki Bridge hakkında yazıyorum.\n\nKonu:  [ Öneri  /  Hata  /  Soru  /  Diğer ]\n\nNe oldu ya da ne istiyorum:\n\n\n\n(Hataysa) nasıl tekrar oluyor:\n1. \n2. \n3. \n\n──────────────────────\nUygulama:  Bridge {0}\nmacOS:     {1} ({2})\nDil:       Türkçe\n──────────────────────\n\nTeşekkürler!\n

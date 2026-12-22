@@ -1,0 +1,100 @@
+# Bridge on a Mac - English texts that differ from the Windows version or exist only here. UTF-8, key=value, \n = new line, # = comment.
+# Read on top of Localization\Strings.en.txt. Keep the same keys in Strings.mac.tr.txt.
+
+# ---- instead of the Windows words
+err.nomoonlight=Moonlight isn't on this Mac yet. Get it from its download page, drag it into Applications and open it once.
+pair.unreachable=Couldn't reach the computer.\nIs it on, does it have Bridge (or Kopru), and are you both on the same network (or on Tailscale)? If macOS asked about devices on your local network, allow Bridge.
+connect.unreachable={0} can't be reached right now.\n\nIs that computer on, and is it "open to connections" in Bridge (or Kopru)?\n\nIf it is, check that Bridge is allowed in System Settings > Privacy & Security > Local Network.
+main.ts.missing=To connect from outside home, install Tailscale (on this Mac and on the other computer).
+main.ts.install=Get it
+main.empty=You haven't added a computer yet.\n\nInstall Bridge on your Windows computer too, then press "Add computer" here.
+clip.silent.text=Bridge on {0} doesn't answer. Check that Bridge is open there (the icon next to the clock).
+tray.exit=Quit Bridge
+tray.bg.text=Open it from its icon in the menu bar. To close it completely, choose Quit Bridge there.
+ts.howto=Tailscale is opening. Click its icon in the menu bar and sign in (with your Google, Microsoft or other account).\n\nOn your Windows computer, press Install on Bridge's main page and sign in with the same account. That computer then shows up with a 100.x.x.x address and you can connect from anywhere.
+setup.intro=Choose a password for Bridge on this Mac. It is asked for when you open Bridge, so nobody else can get to your computers from here.
+setup.go=Start
+lock.open=Unlock
+add.intro=The Windows computer you want to connect to needs Bridge (or Kopru) installed and running.
+set.autostart=Start at login
+set.tray=Stay in the menu bar when closed
+set.audio.here=Only on this Mac
+set.audio.both=On both computers
+set.keys=⌘Tab and system shortcuts
+set.keys.hint=⌘ works as the Windows key there. While the mouse is released ({0}) everything stays on this Mac. Changing it from the panel reopens the picture.
+keys.fullscreen=There in full screen, here in a window (recommended)
+keys.never=Always here (this Mac)
+panel.tofull=Full screen (the picture reopens)
+panel.towindow=In a window (the picture reopens)
+panel.send=Send files or folders
+panel.audio.here=Sound: only on this Mac
+panel.audio.menu.here=Sound only on this Mac
+files.nots=Sending files needs Tailscale on both computers.\n\nSet it up with the Tailscale notice on Bridge's main page (with the same account).
+note.showfolder=Show in Finder
+hk.press=Press the keys...
+hk.invalid=Choose a letter or digit together with ⌃, ⌥ or ⌘ (or F1-F12 on its own). ⌃⌥⇧ with Q, X, Z, M, S, D, C, V, L, E or K belongs to Moonlight.
+upd.launchfail=The update couldn't be installed; nothing was changed. Try again later.
+
+# ---- main window
+mac.status.ready=This Mac: ready to connect
+mac.status.streaming=Connected to {0}
+mac.status.nomoonlight=This Mac: Moonlight is missing
+mac.status.sub=You connect from this Mac to your Windows computers.
+mac.help=Help
+mac.ml.missing=The picture comes through Moonlight, a free app. Download it, drag it into Applications and open it once.
+mac.ml.get=Get it
+mac.connected.panel=Panel
+mac.keychain.title=macOS didn't let Bridge read its password
+mac.keychain.text=Bridge keeps its password (only as a scrambled check value) in your keychain. macOS may ask about this again after an update: enter your Mac's password there and choose "Always Allow".
+mac.keychain.retry=Try again
+mac.keychain.save=The password couldn't be saved in your keychain. Try again.
+mac.setup.parts=What Bridge uses
+mac.setup.ml=Moonlight shows the other computer's picture
+mac.setup.ts=Tailscale: from outside home, files and shared clipboard (optional)
+mac.setup.found=Installed
+mac.setup.again=The settings are here, but the password isn't in this Mac's keychain. Choose a new one; your computers stay in the list.
+mac.ok=OK
+mac.cancel=Cancel
+mac.close=Close
+mac.drop=Drop to send to {0}
+
+# ---- menu bar
+mac.tray.panel=Mini panel
+mac.tray.settings=Settings...
+
+# ---- settings
+mac.set.panelkey=Mini panel shortcut
+mac.set.panelkey.hint=Works while you are connected.
+mac.set.panelkey.taken=Another app already uses this shortcut. The panel also opens from the menu bar icon.
+mac.set.key.change=Change
+mac.set.key.default=Default
+
+# ---- updates
+mac.upd.move=Bridge can only update itself when it is in Applications. Quit it, drag it there and open it again.
+mac.upd.norights=You can't change apps in this Mac's Applications folder. Download the new version from its page and ask an administrator to install it.
+mac.upd.page=Open download page
+mac.upd.notarrived=Bridge {0} wasn't installed
+mac.set.autostart.move=Start at login (when Bridge is in Applications)
+
+# ---- help
+mac.help.start.title=Getting started
+mac.help.start.body=1. Install Bridge on your Windows computer and finish its setup there.\n2. Get Moonlight for this Mac, drag it into Applications and open it once.\n3. Press "Add computer" here, pick the computer and type its Bridge password.\n4. Press Connect. From outside home, and for files and the shared clipboard, use Tailscale on both computers with the same account.
+mac.help.keys.title=While connected
+mac.help.keys.body=⌃ is Ctrl and ⌥ is Alt on the other computer: copy there with ⌃C, not ⌘C. In full screen ⌘ is the Windows key. If the panel shortcut doesn't react in full screen, release the mouse first ({0}) and press it again, or use Bridge's icon in the menu bar.
+mac.help.key.quit=Leave the connection
+mac.help.key.full=Full screen / window
+mac.help.key.mouse=Release / capture the mouse
+mac.help.key.mode=Mouse mode (game / desktop)
+mac.help.key.stats=Moonlight's detailed statistics
+mac.help.key.min=Minimize
+mac.help.files.title=Files and clipboard
+mac.help.files.body=Drag files or folders onto a computer, or use the panel. They arrive in the Downloads folder there. A folder goes as one .zip; characters Windows doesn't allow in file names become "_". Text you copy on one computer can be pasted on the other while you are connected.
+mac.help.perm.title=What macOS may ask
+mac.help.perm.body=Local network: needed to find and reach your computers at home. Incoming connections (only if the Mac's firewall is on): needed for "received" messages about files; only your own Tailscale devices are answered. Paste from other apps: needed for the shared clipboard. Keychain: Bridge's own password. After an update macOS may forget what you allowed: if a computer at home can't be reached any more, switch Bridge off and on again under Local Network.
+mac.help.perm.open=Open Local Network settings
+mac.help.limits.title=Not in the Mac version
+mac.help.limits.body=Connecting TO a Mac isn't possible: this version only connects from the Mac to Windows computers. Moonlight's own shortcuts can't be changed here, ⌘Tab and the other system shortcuts can't be split, and the place and size of the stream window aren't remembered.
+
+# ---- feedback mail
+mac.feedback.subject=Bridge {0} for Mac · Feedback
+mac.feedback.body=Hi Creaps,\n\nI'm writing about Bridge on a Mac.\n\nType:  [ Idea  /  Bug  /  Question  /  Other ]\n\nWhat happened, or what I'd like:\n\n\n\n(If it's a bug) how to make it happen again:\n1. \n2. \n3. \n\n──────────────────────\nApp:       Bridge {0}\nmacOS:     {1} ({2})\nLanguage:  English\n──────────────────────\n\nThanks!\n

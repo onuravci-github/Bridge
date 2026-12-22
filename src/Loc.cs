@@ -55,16 +55,24 @@ namespace Bridge
         public static Dictionary<string, string> Load(string lang)
         {
             var d = new Dictionary<string, string>(StringComparer.Ordinal);
+            LoadInto(d, "Bridge.Strings." + lang + ".txt");
+#if MAC
+            LoadInto(d, "Bridge.Strings.mac." + lang + ".txt");   // Finder, menu bar, this Mac... instead of the Windows words
+#endif
+            return d;
+        }
+
+        static void LoadInto(Dictionary<string, string> d, string resource)
+        {
             try
             {
-                using (var s = typeof(Loc).Assembly.GetManifestResourceStream("Bridge.Strings." + lang + ".txt"))
+                using (var s = typeof(Loc).Assembly.GetManifestResourceStream(resource))
                 {
-                    if (s == null) return d;
+                    if (s == null) return;
                     using (var r = new StreamReader(s, Encoding.UTF8)) Parse(r.ReadToEnd(), d);
                 }
             }
             catch { }
-            return d;
         }
 
         public static void Parse(string text, Dictionary<string, string> d)

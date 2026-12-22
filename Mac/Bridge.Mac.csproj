@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Bridge for macOS (Avalonia). How computers talk, speeds, settings, texts: the same files the Windows version compiles. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>Bridge</AssemblyName>
+    <RootNamespace>Bridge</RootNamespace>
+    <Product>Bridge</Product>
+    <Company>Creaps</Company>
+    <Authors>Onur AVCI</Authors>
+    <Copyright>© 2026 Onur AVCI</Copyright>
+    <!-- one version number for both systems: taken from src\AssemblyInfo.cs -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../src/AssemblyInfo.cs')), '(?&lt;=AssemblyInformationalVersion\(")[^"]+').Value)</Version>
+    <InformationalVersion>$(Version)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <DefineConstants>$(DefineConstants);MAC</DefineConstants>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+  </ItemGroup>
+
+  <!-- shared with Windows -->
+  <ItemGroup>
+    <Compile Include="..\src\Model.cs;..\src\Json.cs;..\src\Link.cs;..\src\ClipSync.cs;..\src\Files.cs;..\src\Notes.cs;..\src\Labels.cs" LinkBase="Shared" />
+    <Compile Include="..\src\LinkStats.cs;..\src\StreamPolicy.cs;..\src\Loc.cs;..\src\Updates.cs;..\src\UpdateCheck.cs" LinkBase="Shared" />
+    <EmbeddedResource Include="..\Localization\Strings.en.txt" LogicalName="Bridge.Strings.en.txt" WithCulture="false" />
+    <EmbeddedResource Include="..\Localization\Strings.tr.txt" LogicalName="Bridge.Strings.tr.txt" WithCulture="false" />
+    <EmbeddedResource Include="Strings.mac.en.txt" LogicalName="Bridge.Strings.mac.en.txt" WithCulture="false" />
+    <EmbeddedResource Include="Strings.mac.tr.txt" LogicalName="Bridge.Strings.mac.tr.txt" WithCulture="false" />
+    <AvaloniaResource Include="..\docs\icon-512.png" Link="Assets\Bridge-512.png" />
+    <AvaloniaResource Include="menubar.png" Link="Assets\menubar.png" />
+  </ItemGroup>
+
+  <!-- self-tests: only with -p:SelfTest=true, never in a release -->
+  <PropertyGroup Condition="'$(SelfTest)' == 'true'"><DefineConstants>$(DefineConstants);LOCAL_TESTS</DefineConstants></PropertyGroup>
+  <ItemGroup Condition="'$(SelfTest)' == 'true'"><PackageReference Include="Avalonia.Headless" Version="12.2.2" /></ItemGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+</Project>

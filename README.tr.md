@@ -106,6 +106,24 @@ kez yapar. **Alt+Tab ve Windows tuşu** tam ekranda karşı bilgisayara gider, p
 (Ayarlar → "Alt+Tab ve Windows tuşu nereye gitsin"; diğer seçenekler "her zaman karşıya" ve "her zaman bende").
 Mouse bırakılmışken her zaman bu bilgisayarda kalır.
 
+## Mac için Bridge
+
+Bir Mac'ten **Windows bilgisayarlarına bağlanırsın**: görüntü, ses, oyun kolu, dosyalar ve ortak kopyala-yapıştır; aynı
+profiller, mini panel, bildirimler, şifre kilidi ve dillerle. Bu sürümle bir Mac'*e* bağlanılamaz.
+
+1. Windows bilgisayarında Bridge kurulu ve kurulumu bitmiş olmalı (yukarıya bak).
+2. `.dmg` dosyasını aç (Apple Silicon: `arm64`, Intel: `x64`; macOS 13 veya üstü) ve Bridge'i Uygulamalar'a sürükle. Apple
+   sertifikasıyla imzalı olmadığı için macOS ilk açılışı engeller: Sistem Ayarları → Gizlilik ve Güvenlik → **Yine de Aç**.
+3. Bridge kendisi hiçbir şey kurmaz. Eksik olanı gösterir ve resmî sayfasını açar:
+   [Moonlight](https://github.com/moonlight-stream/moonlight-qt/releases/latest) (gerekli) ve
+   [Tailscale](https://tailscale.com/download/mac) (isteğe bağlı: ev dışından erişim, dosyalar, ortak pano).
+4. **Bilgisayar ekle**'ye bas, Windows bilgisayarını seç, onun Bridge şifresini yaz, sonra **Bağlan**'a bas.
+
+Windows'tan farkı: Moonlight'ın kendi kısayolları (⌃⌥⇧ + harf) değiştirilemez, yalnızca panelinki (⌃⇧X) değişir; ⌘Tab ve diğer
+sistem kısayolları birlikte gider; görüntü penceresinin yeri ve boyutu hatırlanmaz; panelden pencere / tam ekran geçişi görüntüyü
+yeniden açar (⌃⌥⇧X hemen geçer). Ayarlar ve kayıt dosyası `~/Library/Application Support/Creaps/Bridge` klasöründe, şifrenin
+tuzlanmış özeti anahtar zincirindedir.
+
 ## Köprü ile uyumluluk
 
 Bridge, Köprü 3.5'in yeni adlı, İngilizce/Türkçe ve kurulum dosyalı hâlidir. İki bilgisayarın birbiriyle konuşma şekli
@@ -154,6 +172,10 @@ Ek bir şey gerekmez: Bridge, .NET Framework 4.8 için C# 5 ile yazıldı ve Win
 - **`Package.cmd`**: test kodu olmadan derler ve Creaps Installer'ın `creaps-pack.exe`'si ile
   `Dist\Bridge-<version>-Setup.exe`'yi (ve `.sha256` dosyasını) üretir (`..\CreapsInstaller\Dist\` içinde ya da `CREAPS_PACK`
   değişkeniyle bulunur).
+
+- **Mac:** .NET 10 SDK kurulu bir Mac'te `Mac/package.sh`, Apple Silicon ve Intel için `.dmg` ve `.zip` yapar. Ekranlar Avalonia
+  ([MIT](https://github.com/AvaloniaUI/Avalonia/blob/master/licence.md)); bilgisayarların konuşma şekli, hızlar, ayarlar ve
+  metinler Windows'takiyle aynı dosyalardır ([docs/PROTOCOL.md](docs/PROTOCOL.md)).
 
 Klasörler: `src\` kod (`UpdateCheck.cs` ortak Creaps güncelleme denetimi), `Localization\Strings.en.txt` /
 `Strings.tr.txt` metinler (exe'ye gömülür), `Installer\manifest.json` kurulum tanımı, `docs\` ekran görüntüleri.

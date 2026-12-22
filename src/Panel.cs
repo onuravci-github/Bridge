@@ -195,16 +195,9 @@ namespace Bridge
     /// </summary>
     public class StatsForm : Form
     {
-        readonly string host;
         readonly Label head, delay, data, picture, route;
         readonly System.Windows.Forms.Timer timer;
-        readonly System.Threading.Timer pinger;
-        readonly System.Net.NetworkInformation.NetworkInterface nic;
-        long lastBytes = -1; DateTime lastAt;
-        volatile int pingMs = -1;
-        double mbps;
-        string routeText = "…";
-        volatile bool relayed;
+        readonly LinkStats link;
 
         protected override bool ShowWithoutActivation { get { return true; } }
         protected override CreateParams CreateParams
@@ -214,7 +207,6 @@ namespace Bridge
 
         public StatsForm(string host, string pictureText, IntPtr streamWindow)
         {
-            this.host = host;
             Theme.Style(this, "Bridge", 230, 150);
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
@@ -236,13 +228,7 @@ namespace Bridge
             head.ForeColor = Theme.Muted;
             foreach (Control c in Controls) c.Click += delegate { Close(); };
 
-            if (Sys.Offline) { pingMs = 18; routeText = Loc.T("route.home"); }   // sample values for screenshots, no network
-            else
-            {
-                nic = PickNic(host);
-                pinger = new System.Threading.Timer(_ => pingMs = Ping(), null, 0, 2000);
-                System.Threading.Tasks.Task.Factory.StartNew(() => routeText = Route(host));
-            }
+            link = new LinkStats(host);
             timer = new System.Windows.Forms.Timer { Interval = 1000 };
             timer.Tick += delegate { Tick(); };
             timer.Start();
@@ -258,90 +244,23 @@ namespace Bridge
 
         void Tick()
         {
-            if (nic != null)
-            {
-                long b = 0;
-                try { b = nic.GetIPStatistics().BytesReceived; } catch { }
-                var now = DateTime.Now;
-                if (lastBytes >= 0) mbps = (b - lastBytes) * 8 / 1e6 / Math.Max(0.2, (now - lastAt).TotalSeconds);
-                lastBytes = b; lastAt = now;
-            }
-            int p = pingMs;
+            link.Tick();
+            int p = link.PingMs;
             Color pc = p < 0 ? Theme.Muted : p <= 40 ? Theme.Green : p <= 90 ? Color.FromArgb(255, 196, 61) : Theme.Red;
             delay.Text = Loc.F("stats.delay", p < 0 ? "—" : p + " ms");
             delay.ForeColor = pc;
-            data.Text = Loc.F("stats.data", nic == null ? "—" : mbps.ToString("0.0", Loc.Culture) + " Mbps");
-            route.Text = Loc.F("stats.route", routeText);
-            route.ForeColor = relayed ? Color.FromArgb(255, 196, 61) : Theme.Text;
+            data.Text = Loc.F("stats.data", link.Mbps < 0 ? "—" : link.Mbps.ToString("0.0", Loc.Culture) + " Mbps");
+            route.Text = Loc.F("stats.route", link.RouteText);
+            route.ForeColor = link.Relayed ? Color.FromArgb(255, 196, 61) : Theme.Text;
             if (p < 0) { head.Text = "● " + Loc.T("stats.measuring"); head.ForeColor = Theme.Muted; }
             else if (p <= 40) { head.Text = "● " + Loc.T("stats.good"); head.ForeColor = Theme.Green; }
             else if (p <= 90) { head.Text = "● " + Loc.T("stats.ok"); head.ForeColor = Color.FromArgb(255, 196, 61); }
             else { head.Text = "● " + Loc.T("stats.slow"); head.ForeColor = Theme.Red; }
         }
 
-        /// <summary>Round trip, measured as a TCP connect to Sunshine's port (about one round trip).</summary>
-        int Ping()
-        {
-            try
-            {
-                using (var c = new System.Net.Sockets.TcpClient())
-                {
-                    var sw = System.Diagnostics.Stopwatch.StartNew();
-                    var ar = c.BeginConnect(host, 47989, null, null);
-                    if (!ar.AsyncWaitHandle.WaitOne(1500) || !c.Connected) return 999;
-                    c.EndConnect(ar);
-                    return (int)sw.ElapsedMilliseconds;
-                }
-            }
-            catch { return 999; }
-        }
-
-        /// <summary>The network card the stream arrives on: the one holding the local address used to reach the host.</summary>
-        static System.Net.NetworkInformation.NetworkInterface PickNic(string host)
-        {
-            try
-            {
-                string local;
-                using (var u = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork, System.Net.Sockets.SocketType.Dgram, System.Net.Sockets.ProtocolType.Udp))
-                {
-                    u.Connect(host, 47998);
-                    local = ((System.Net.IPEndPoint)u.LocalEndPoint).Address.ToString();
-                }
-                foreach (var n in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
-                    foreach (var a in n.GetIPProperties().UnicastAddresses)
-                        if (a.Address.ToString() == local) return n;
-            }
-            catch { }
-            return null;
-        }
-
-        string Route(string host)
-        {
-            if (!Sys.IsTailscale(host)) return Loc.T("route.home");
-            try
-            {
-                var ts = Sys.FindTailscale();
-                if (ts == null) return Loc.T("route.internet");
-                var json = Sys.RunCapture(ts, "status --json", 6000);
-                var root = new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<System.Collections.Generic.Dictionary<string, object>>(json);
-                var peers = root["Peer"] as System.Collections.Generic.Dictionary<string, object>;
-                foreach (var o in peers.Values)
-                {
-                    var p = o as System.Collections.Generic.Dictionary<string, object>;
-                    var ips = p["TailscaleIPs"] as System.Collections.ArrayList;
-                    if (ips == null || !ips.Contains(host)) continue;
-                    var cur = p.ContainsKey("CurAddr") ? p["CurAddr"] as string : null;
-                    relayed = string.IsNullOrEmpty(cur);
-                    return relayed ? Loc.T("route.relay") : Loc.T("route.direct");
-                }
-            }
-            catch { }
-            return Loc.T("route.internet");
-        }
-
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            timer.Stop(); timer.Dispose(); if (pinger != null) pinger.Dispose();
+            timer.Stop(); timer.Dispose(); link.Dispose();
             base.OnFormClosed(e);
         }
     }

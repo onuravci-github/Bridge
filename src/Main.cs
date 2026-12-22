@@ -40,8 +40,7 @@ namespace Bridge
         StatsForm stats;
         int streamKbps;
         bool busy;
-        int autoRetries;     // reconnects in a row after the line dropped
-        readonly Dictionary<Computer, Tuple<DateTime, int>> speeds = new Dictionary<Computer, Tuple<DateTime, int>>();  // last measured line speed
+        readonly StreamPolicy policy = new StreamPolicy();   // measured speeds, limits after drops
         readonly ClipSync clip;
         readonly System.Windows.Forms.Timer hostPoll, updateTimer;
         bool hostActive;          // someone streams this PC right now (from Sunshine's log)
@@ -50,10 +49,9 @@ namespace Bridge
         readonly System.Windows.Forms.Timer streamTimer;   // once a second: shared clipboard, speed coming back
         DateTime lastInStream;    // last key press or mouse move in the stream
         // a stream that runs below the wanted speed: the line is measured again now and then
-        int wantedKbps, probeMinutes;
+        int wantedKbps;
         DateTime nextProbe, speedBackAt;
         bool probing, speedBack;
-        readonly Dictionary<Computer, DateTime> lastDrop = new Dictionary<Computer, DateTime>();
         HostBadge badge;
         Icon plainIcon, busyIcon;
 
@@ -514,12 +512,12 @@ namespace Bridge
             Task.Factory.StartNew(() => ClipSync.MeasureKbps(ip)).ContinueWith(t => Theme.Ui(this, () =>
             {
                 probing = false;
-                nextProbe = DateTime.Now.AddMinutes(probeMinutes);
+                nextProbe = DateTime.Now.AddMinutes(policy.ProbeMinutes);
                 int speed = t.Exception == null ? t.Result : 0;
                 if (current != c || !Streaming || speed <= 0) return;
                 Log.Write("line speed during the slow stream: " + speed + " kbps");
                 if (!Sys.SpeedIsBack(used, wanted, speed)) return;
-                speeds[c] = Tuple.Create(DateTime.Now, speed);
+                policy.Measured(c, speed);
                 speedBack = true; speedBackAt = DateTime.Now;
             }));
         }
@@ -699,7 +697,7 @@ namespace Bridge
             {
                 var host = Sys.HostRunning();
                 var ips = Sys.LocalIPv4();
-                var online = comps.AsParallel().ToDictionary(c => c, c => Sys.TcpOpen(c.Address, 47989, 900));
+                var online = comps.AsParallel().ToDictionary(c => c, c => Sys.TcpOpen(c.Address, Sys.StreamPort, 900));
                 var ts = ips.Any(Sys.IsTailscale) ? TailscaleState.Ready : Sys.FindTailscale() == null ? TailscaleState.Missing : TailscaleState.NotConnected;
                 return Tuple.Create(host, ips, online, ts);
             }).ContinueWith(t => Theme.Ui(this, () =>
@@ -780,17 +778,15 @@ namespace Bridge
             ShowConnecting(c);
             bool again = reconnecting;  // it was just streaming
             bool remote = !Sys.IsLocalAddress(c.Address);
-            Tuple<DateTime, int> known;
             int wanted = Sys.WantedKbps(cfg.Quality, remote);
-            // a good measurement counts for 10 minutes, one too low for this picture only for one
-            int cachedSpeed = speeds.TryGetValue(c, out known) && (DateTime.Now - known.Item1).TotalMinutes < (known.Item2 * 0.7 >= wanted ? 10 : 1) ? known.Item2 : -1;
+            int cachedSpeed = policy.CachedSpeed(c, wanted);
             // Over the internet, measure first how fast the other PC can send here: the picture's speed is fixed when the
             // stream starts, so starting above what the line carries makes it pile up and break off a few minutes later.
             Task.Factory.StartNew(() =>
             {
-                bool ok = Sys.TcpOpen(c.Address, 47989, 2000);
+                bool ok = Sys.TcpOpen(c.Address, Sys.StreamPort, 2000);
                 // after a drop the network may need a moment to come back
-                for (var wait = Stopwatch.StartNew(); !ok && again && wait.Elapsed.TotalSeconds < 30; ok = Sys.TcpOpen(c.Address, 47989, 2000)) Thread.Sleep(1000);
+                for (var wait = Stopwatch.StartNew(); !ok && again && wait.Elapsed.TotalSeconds < 30; ok = Sys.TcpOpen(c.Address, Sys.StreamPort, 2000)) Thread.Sleep(1000);
                 int speed = 0;
                 if (ok && remote)
                     speed = cachedSpeed >= 0 ? cachedSpeed : ClipSync.MeasureBest(Sys.IsTailscale(c.Address) ? c.Address : Files.TailscaleAddress(c), wanted);
@@ -799,7 +795,7 @@ namespace Bridge
             {
                 Cursor = Cursors.Default;
                 int speed = t.Result.Item2;
-                if (remote && cachedSpeed < 0 && speed > 0) { speeds[c] = Tuple.Create(DateTime.Now, speed); c.LineKbps = speed; c.LineAt = DateTime.Now.ToString("o"); Log.Write("line speed to here: " + speed + " kbps"); }
+                if (remote && cachedSpeed < 0 && speed > 0) { policy.Measured(c, speed); c.LineKbps = speed; c.LineAt = DateTime.Now.ToString("o"); Log.Write("line speed to here: " + speed + " kbps"); }
                 if (remote && speed == 0 && t.Result.Item1)
                 {
                     // Bridge there doesn't answer: the last known speed is a better guess than none (40 Mbps on a 15 Mbps line stutters)
@@ -817,18 +813,12 @@ namespace Bridge
                 }
                 Process p;
                 int used;
-                // use about 70% of the measured speed, leaving room for everything else on the line; a limit learned from a drop also counts
-                // Measured speed decides (about 70% of it, room for everything else on the line). A limit from a recent drop
-                // still counts for a while; without a measurement (an older Kopru there) it counts longer.
-                int cap = speed > 0 ? Math.Max(3000, (int)(speed * 0.7)) : 0;
-                int dropCap = c.FreshCap(speed > 0);
-                if (dropCap > 0) cap = cap > 0 ? Math.Min(cap, dropCap) : dropCap;
-                if (cap > 0) Log.Write("speed limit " + cap + " kbps (measured " + speed + ", after-drop " + dropCap + ")");
+                int cap = StreamPolicy.StartCap(c, speed);
                 var err = Sys.Stream(c.Address, cfg, displayMode, cap, out p, out used);
                 streamKbps = used; wantedKbps = wanted;
                 speedBack = false;
-                if (!again) probeMinutes = 3;
-                nextProbe = DateTime.Now.AddMinutes(probeMinutes);
+                if (!again) policy.ProbeMinutes = 3;
+                nextProbe = DateTime.Now.AddMinutes(policy.ProbeMinutes);
                 lastInStream = DateTime.Now;
                 var started = DateTime.Now;
                 if (err != null) { HideConnecting(); reconnecting = false; MessageBox.Show(this, err, "Bridge", MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
@@ -867,48 +857,17 @@ namespace Bridge
             }));
         }
 
-        /// <summary>
-        /// A stream that broke off ("Connection terminated: -1") is reopened by itself, at the same speed: usually the network
-        /// was only gone for a moment. Only when it breaks off again within 10 minutes the speed is lowered for a while
-        /// (WatchSpeed raises it again). After a long trouble-free session the limit is eased step by step.
-        /// Returns true when a reconnect was started.
-        /// </summary>
+        /// <summary>After a stream closed: StreamPolicy decides about limits. Returns true when a reconnect was started.</summary>
         bool AfterStream(Computer c, string mode, int usedKbps, DateTime started)
         {
-            var minutes = (DateTime.Now - started).TotalMinutes;
-            if (Sys.LastStreamEnd(started) == "drop" && !exiting)
-            {
-                DateTime prev;
-                c.KbpsCap = Sys.CapAfterDrop(usedKbps, lastDrop.TryGetValue(c, out prev) ? prev : (DateTime?)null, DateTime.Now);
-                c.KbpsCapAt = c.KbpsCap > 0 ? DateTime.Now.ToString("o") : null;
-                lastDrop[c] = DateTime.Now;
-                if (c.KbpsCap > 0) probeMinutes = Math.Min(60, Math.Max(3, probeMinutes) * 2);   // full speed didn't hold: wait longer before the next try
-                cfg.Save();
-                speeds.Remove(c);   // measure again before reconnecting
-                Log.Write("stream dropped after " + minutes.ToString("0.0") + " min at " + usedKbps + " kbps; limit now " + (c.KbpsCap > 0 ? c.KbpsCap.ToString() : "none"));
-                if (minutes > 3) autoRetries = 0;
-                if (autoRetries < 3)
-                {
-                    autoRetries++;
-                    Notifier.Show(Notes.Dropped(c.KbpsCap / 1000));
-                    reconnecting = true;
-                    Connect(c, mode);
-                    return true;
-                }
-            }
-            else
-            {
-                autoRetries = 0;
-                if (c.KbpsCap > 0 && minutes >= 5)
-                {
-                    c.KbpsCap = (int)(c.KbpsCap * 1.25);
-                    if (c.KbpsCap >= 150000) c.KbpsCap = 0;
-                    c.KbpsCapAt = DateTime.Now.ToString("o");
-                    cfg.Save();
-                    Log.Write("good session (" + minutes.ToString("0") + " min); limit raised to " + c.KbpsCap);
-                }
-            }
-            return false;
+            bool dropped = Sys.LastStreamEnd(started) == "drop" && !exiting;
+            bool again = policy.Ended(c, dropped, usedKbps, (DateTime.Now - started).TotalMinutes);
+            cfg.Save();
+            if (!again) return false;
+            Notifier.Show(Notes.Dropped(c.KbpsCap / 1000));
+            reconnecting = true;
+            Connect(c, mode);
+            return true;
         }
 
         void AddComputer(string address, string name, Computer replace = null)
@@ -986,8 +945,7 @@ namespace Bridge
         public void ClearCap()
         {
             if (current == null) return;
-            current.KbpsCap = 0; current.KbpsCapAt = null;
-            speeds.Remove(current);
+            policy.ClearCap(current);
             cfg.Save();
         }
 
