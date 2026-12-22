@@ -79,7 +79,6 @@ mac.bar.paste=Yapıştır
 mac.bar.selectall=Tümünü Seç
 mac.bar.window=Pencere
 mac.bar.minimize=Küçült
-mac.bar.zoom=Büyüt
 mac.bar.help=Yardım
 mac.bar.helpitem=Bridge Yardım
 mac.card.sendfiles=Dosya gönder…

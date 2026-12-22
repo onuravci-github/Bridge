@@ -80,7 +80,6 @@ mac.bar.paste=Paste
 mac.bar.selectall=Select All
 mac.bar.window=Window
 mac.bar.minimize=Minimize
-mac.bar.zoom=Zoom
 mac.bar.help=Help
 mac.bar.helpitem=Bridge Help
 mac.card.sendfiles=Send files…
