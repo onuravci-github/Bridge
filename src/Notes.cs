@@ -23,6 +23,8 @@ namespace Bridge
         public string Title, Text;
         /// <summary>Kept for later (instead of dropped) while a stream is on screen; still shown when a fullscreen app runs.</summary>
         public bool Important;
+        /// <summary>About the picture itself: shown over it, where the user is looking.</summary>
+        public bool OverStream;
         /// <summary>A small one-line pill without buttons, gone after a moment (clipboard).</summary>
         public bool Subtle;
         public Action Click;
@@ -32,7 +34,7 @@ namespace Bridge
 
     /// <summary>
     /// Decides whether a notification shows now, later or not at all. Nothing pops up while a stream picture is on screen
-    /// (Moonlight in front here, or this PC being streamed); important ones wait until it isn't. While a fullscreen app,
+    /// (Moonlight in front here, or this PC being streamed), except what is about the picture itself; important ones wait until it isn't. While a fullscreen app,
     /// a presentation or quiet time is on, only important ones show. The whole thing can be switched off in Settings.
     /// </summary>
     public static class Notifier
@@ -47,7 +49,7 @@ namespace Bridge
         public static void Show(Note n)
         {
             if (Muted()) return;
-            if (StreamOnScreen())
+            if (!n.OverStream && StreamOnScreen())
             {
                 if (n.Important)
                 {
@@ -206,6 +208,12 @@ namespace Bridge
         public static Note InTray(Action open)
         {
             return new Note { Kind = NoteKind.Info, Title = Loc.T("tray.bg.title"), Text = Loc.T("tray.bg.text"), Click = open, Seconds = 7 };
+        }
+
+        /// <summary>Another monitor of the other PC was chosen, but the picture still shows the old one.</summary>
+        public static Note ScreenFailed(string who, int number)
+        {
+            return new Note { Kind = NoteKind.Warning, Important = true, OverStream = true, Title = Loc.F("screen.fail.title", number), Text = Loc.F("screen.fail.text", who), Seconds = 12 };
         }
 
         public static Note ReceiveFailed(string who)

@@ -73,7 +73,7 @@ public sealed class StreamPanel : FloatWindow
             return l;
         });
         Add(quality, Loc.T("panel.quality"));
-        // monitors of the other computer: the picked one becomes its main monitor for the stream, no reconnect
+        // monitors of the other computer: the picked one becomes its main monitor for the stream, and the picture opens again with it
         Add(Icon("\uE7F4", PickScreen), Loc.T("panel.screen"));
         Add(Icon(cfg.AudioOnHost ? "\uE7F5" : "\uE767", () => Options("audio", () => new() { (Loc.T("panel.audio.menu.here"), !cfg.AudioOnHost, () => Audio(false)), (Loc.T("panel.audio.menu.both"), cfg.AudioOnHost, () => Audio(true)) })), Loc.T(cfg.AudioOnHost ? "panel.audio.both" : "panel.audio.here"));
         Add(Icon("\uE765", () => Options("keys", () => MainWindow.KeyModes.Select((id, i) => (AppConfig.SystemKeyNames[i], cfg.SystemKeys == id, (Action)(() => { if (cfg.SystemKeys == id) return; cfg.SystemKeys = id; cfg.Save(); main.Reopen(); }))).ToList())), Loc.T("set.keys"));
@@ -120,7 +120,7 @@ public sealed class StreamPanel : FloatWindow
         var l = Sys.Offline ? new List<int[]> { new[] { 1, 2560, 1440, 1 }, new[] { 2, 1920, 1080, 0 } } : await Task.Run(() => ip == null ? null : ClipSync.GetScreens(ip));
         if (open != "screen" || !IsVisible) return;
         Fill(l == null ? new() { (Loc.T("panel.screen.old"), false, null) }
-            : l.Select(m => (Loc.F("panel.screen.item", m[0], m[1], m[2]), m[3] == 1, (Action)(() => Task.Run(() => ClipSync.SetScreen(ip, m[0]))))).ToList());
+            : l.Select(m => (Loc.F("panel.screen.item", m[0], m[1], m[2]), m[3] == 1, (Action)(() => { if (m[3] != 1) main.SwitchScreen(m[0]); }))).ToList());
     }
 
     protected override void Place() => Corner(false, false, 16, 16);

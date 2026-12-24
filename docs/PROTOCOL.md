@@ -44,8 +44,8 @@ computer and is not stored.
 | `SYNC` | string name, int idle seconds | uint counter | Since 0.0.8, once a second during a stream: who is connected and for how long nothing was done. The counter changes when something was copied there; only then `GET` follows. |
 | `PICK` | string name | `OK` | Open your file window; send me what the user picks. |
 | `GOT` | string name, int count, count × string | `OK` | The files you asked for have been sent. At most 1000 names. |
-| `SCREENS` | | int count, count × (int number, int width, int height, bool main) | Which screens do you have? |
-| `SCREEN` | int number | `OK` or `ERR` | Make this one the main screen while the stream runs. |
+| `SCREENS` | | int count, count × (int number, int width, int height, bool main), since 0.0.10 also int shown | Which screens do you have? `shown` = the number of the one in the picture right now, 0 = not known. Before 0.0.10 the connection is closed instead. |
+| `SCREEN` | int number | `OK` or `ERR` | Make this one the main screen while the stream runs. Sunshine stays with the old one until a new stream starts, so the asking side then opens the picture again. The original main screen comes back once nobody has been connected for 30 s (before 0.0.10: at once). |
 | `SPEED` | | as many random bytes as fit into 1.5 s | Speed test, in the direction the picture travels. The first 300 ms aren't counted. |
 
 **Older versions:** anything unknown is answered by closing the connection. Before 0.0.8 there was no `SYNC`: when it is closed

@@ -61,7 +61,7 @@ namespace Bridge
             quality.Click += delegate { qMenu.Show(quality, 0, quality.Height); };
             bar.Controls.Add(quality);
 
-            // monitors of the other PC: the picked one becomes its main monitor for the stream, no reconnect
+            // monitors of the other PC: the picked one becomes its main monitor for the stream, and the picture opens again with it
             var scr = IconBtn("", Loc.T("panel.screen"), null);
             var sMenu = DarkMenu();
             scr.Click += delegate
@@ -73,14 +73,13 @@ namespace Bridge
                 else
                     foreach (var mon in list)
                     {
-                        int num = mon[0];
-                        var it = new ToolStripMenuItem(Loc.F("panel.screen.item", num, mon[1], mon[2])) { Checked = mon[3] == 1, ForeColor = Theme.Text };
+                        int num = mon[0]; bool shown = mon[3] == 1;
+                        var it = new ToolStripMenuItem(Loc.F("panel.screen.item", num, mon[1], mon[2])) { Checked = shown, ForeColor = Theme.Text };
                         it.Click += delegate
                         {
                             Close();
-                            var ip = main.PeerIp;
-                            System.Threading.Tasks.Task.Factory.StartNew(() => ClipSync.SetScreen(ip, num));
                             main.FocusStream();
+                            if (!shown) main.SwitchScreen(num);
                         };
                         sMenu.Items.Add(it);
                     }

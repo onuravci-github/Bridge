@@ -236,6 +236,7 @@ static class MacTests
         var ip = Ip(1); Sys.TestTool = "x"; const string me = "MACBOOK"; var pc = new Pc();
         Eq("port", 47970, ClipSync.Port); Eq("Sunshine user", "kopru", Sys.SunUser);
         Eq("PICK", Hex("PICK", me), Record(ip, Raw("OK"), 13, () => ClipSync.RequestPick(ip))); bool set = false; Eq("SCREEN", Hex("SCREEN", 2), Record(ip, Raw("OK"), 11, () => set = ClipSync.SetScreen(ip, 2))); Check("SCREEN answer", set);
+        bool known = true; List<int[]> seen = null; Record(ip, Raw(2, 1, 2560, 1440, new byte[] { 0 }, 2, 1920, 1080, new byte[] { 1 }, 1), 8, () => seen = ClipSync.GetScreens(ip, out known)); Check("SCREENS since 0.0.10: the one in the picture is marked, not the main one", known && seen is { Count: 2 } && seen[0][3] == 1 && seen[1][3] == 0);
         List<int[]> l = null; Eq("SCREENS", Hex("SCREENS"), Record(ip, Raw(2, 1, 2560, 1440, new byte[] { 1 }, 2, 1920, 1080, new byte[] { 0 }), 8, () => l = ClipSync.GetScreens(ip))); Check("SCREENS answer", l is { Count: 2 } && l[0].SequenceEqual(new[] { 1, 2560, 1440, 1 }) && l[1].SequenceEqual(new[] { 2, 1920, 1080, 0 }));
         Eq("SPEED", Hex("SPEED"), Record(ip, Array.Empty<byte>(), 6, () => ClipSync.MeasureKbps(ip)));
         Eq("GOT", Hex("GOT", me, 2, "a.txt", "ş.zip"), Record(ip, Raw("OK"), 34, () => ClipSync.TellArrived(ip, new[] { "a.txt", "ş.zip" })));
@@ -359,10 +360,41 @@ static class MacTests
             _ = w.ConnectForTest(c); Check("picture started", Pump(25, () => w.Streaming && File.Exists(Path.Combine(tool, "stream.args")))); var a = File.ReadAllText(Path.Combine(tool, "stream.args")).Split('\n'); Check("with the right options", a[1] == ip && a.Contains("--quit-after") && a.Contains("borderless") && a.Contains("--bitrate"), string.Join(" ", a)); Check("line measured first", c.LineKbps > 0, c.LineKbps);
             Check("window hidden, menu knows", !w.IsVisible && w.MenuItems().Any(m => m.text == Loc.T("panel.quit"))); Check("text goes over", Pump(6, () => There() == "from the Mac")); /* what is copied there before the first question counts as "was there already" */ if (there != null) Pump(6, () => there.Sync.Viewer?.Name != null); Pump(there == null ? 1.5 : 0.3); CopyThere("from there"); Check("text comes over", Pump(6, () => here.Text == "from there")); if (host != null) Check("the other computer knows who is connected", host.Ask("viewer").Split('\t') is { Length: 4 } v && Host.U(v[2]) == Sys.MachineName, host.Ask("viewer"));
             int first = w.StreamPid; w.Lock(); File.WriteAllText(Path.Combine(tool, "drop"), ""); Check("line dropped: opens again by itself, also while locked", Pump(25, () => w.Streaming && w.StreamPid != first)); Eq("one drop: no limit", 0, c.KbpsCap); Check("still locked", w.Locked); w.BringUp(); Pump(0.2); One<TextBox>("pw").Text = "Abc-1234!"; Press(Loc.T("lock.open")); int again = w.StreamPid; w.Settings.Quality = "smooth"; File.Delete(Path.Combine(tool, "stream.args")); w.Reopen(); Check("new quality: opens again", Pump(25, () => w.Streaming && w.StreamPid != again && File.Exists(Path.Combine(tool, "stream.args")))); Pump(0.1); Check("at the new size", File.ReadAllText(Path.Combine(tool, "stream.args")).Contains("x1080"));
+            if (there != null) { there.Sync.Dispose(); there = null; OtherScreen(w, ip, tool); }
             w.StopStream(); w.StopStream(); Check("disconnected, window back", Pump(12, () => !w.Streaming && w.IsVisible)); Check("last connection noted", c.LastUsedTime != null);
             sun.Dispose(); _ = w.ConnectForTest(c); Check("not reachable: says so", Pump(12, () => w.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == Loc.F("connect.unreachable", c.Name).Split("\n\n")[0])));
         }
         finally { ClipSync.ServesAll = false; if (w is { Streaming: true }) { w.StopStream(); Pump(9, () => !w.Streaming); } w?.Quitting(); there?.Sync.Dispose(); Sys.Offline = true; }
+    }
+
+    /// <summary>Another screen of the other computer (a pretend one with two) while connected: the picture opens again with it, or Bridge says that it doesn't.</summary>
+    static void OtherScreen(MainWindow w, string ip, string tool)
+    {
+        int main = 1, shown = 1, asked = 0; bool stuck = false, refuse = false; var args = Path.Combine(tool, "stream.args"); var l = new TcpListener(IPAddress.Parse(ip), ClipSync.Port); l.Start();
+        Task.Run(() =>
+        {
+            while (true) try
+            {
+                using var c = l.AcceptTcpClient(); var r = new BinaryReader(c.GetStream()); var o = new BinaryWriter(c.GetStream()); var q = r.ReadString();
+                if (q == "SCREEN") { int n = r.ReadInt32(); asked++; if (!refuse) { main = n; File.Delete(args); } o.Write(refuse ? "ERR" : "OK"); }
+                if (q != "SCREENS") continue;
+                if (!stuck && File.Exists(args)) shown = main;   // like Sunshine: looks for the main monitor when a stream starts
+                o.Write(2); for (int i = 1; i <= 2; i++) { o.Write(i); o.Write(2560); o.Write(1440); o.Write(main == i); } o.Write(shown);
+            }
+            catch (SocketException) { return; } catch (ObjectDisposedException) { return; } catch (InvalidOperationException) { return; } catch { }
+        });
+        try
+        {
+            bool Said() => NoteWindow.All.Any(n => n.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == Loc.F("screen.fail.title", 2) || t.Text == Loc.F("screen.fail.title", 1)));
+            foreach (int n in new[] { 2, 1, 2 })
+            {
+                int before = w.StreamPid; w.SwitchScreen(n); w.SwitchScreen(n);
+                Check($"screen {n} chosen: the picture opens again with it", Pump(25, () => w.Streaming && w.StreamPid != before && shown == n) && main == n, $"main {main}, shown {shown}"); Pump(1.5); Check("and nothing is said", !Said());
+            }
+            Eq("asked once per choice", 3, asked); int pid = w.StreamPid; stuck = true; w.SwitchScreen(1); Check("the old picture stays: Bridge says so", Pump(45, Said) && w.StreamPid != pid); NoteWindow.DismissAll(); Pump(1);
+            pid = w.StreamPid; refuse = true; w.SwitchScreen(2); Check("refused: says so, the picture stays open", Pump(5, Said) && w.StreamPid == pid && w.Streaming); NoteWindow.DismissAll(); Pump(1);
+        }
+        finally { l.Stop(); }
     }
 
     /// <summary>The update script on pretend apps; it needs a shell (on Windows: Git's, given in BRIDGE_TEST_SH).</summary>
@@ -624,7 +656,7 @@ return small.Select(x => "small: " + x).Concat(cut.Select(x => "cut: " + x)).Con
         var st = new StatsWindow("192.168.1.20", "2K 60  ·  40 Mbps"); st.Show(); Shot("stats", st, 1.2); st.Close(); var tr = new TransferWindow("OFFICE-PC"); tr.Show(); Pump(0.7); tr.Report("holiday-photos.zip", 41L << 20, 100L << 20); Shot("transfer", tr); tr.Finish(null); Shot("transfer-done", tr); tr.Close(); tr = new TransferWindow("OFFICE-PC"); tr.Show(); tr.Finish(Loc.T("files.taildropoff")); Shot("transfer-error", tr); tr.Close();
         var upd = new Creaps.Updates.UpdateInfo { Version = "0.0.9", NotesEnglish = "- Faster reconnect after a dropped connection", NotesTurkish = "- Kopan bağlantıya daha hızlı yeniden bağlanma" }; int k = 0;
         foreach (var note in new[] { Notes.InTray(() => { }), Notes.Dropped(15), Notes.Disconnected("OFFICE-PC", TimeSpan.FromMinutes(83), () => { }), Notes.Received("OFFICE-PC", new[] { "holiday-photos.zip" }, "/x"), Notes.Received("OFFICE-PC", new[] { "a.jpg", "b.jpg", "c.pdf" }, "/x"), Notes.Clipboard("OFFICE-PC"), Notes.ClipSilent("OFFICE-PC"), Notes.ReceiveFailed("OFFICE-PC"), Updater.Notice(upd, () => { }, () => { }) }) { var nw = NoteWindow.Open(note); Shot("note-" + ++k, nw, 0.5); nw.Dismiss(true); }
-        Notifier.StreamOnScreen = () => true; Notifier.Show(Notes.Clipboard("X")); Notifier.Show(Notes.ReceiveFailed("X")); Check("nothing pops up over the picture", NoteWindow.All.Count == 0 && Notifier.WaitingCount == 1); Notifier.StreamOnScreen = () => false; Notifier.Flush(); Check("important ones afterwards", NoteWindow.All.Count == 1); NoteWindow.DismissAll(); w.Quitting();
+        Notifier.StreamOnScreen = () => true; Notifier.Show(Notes.Clipboard("X")); Notifier.Show(Notes.ReceiveFailed("X")); Check("nothing pops up over the picture", NoteWindow.All.Count == 0 && Notifier.WaitingCount == 1); Notifier.Show(Notes.ScreenFailed("OFFICE-PC", 2)); Check("except about the picture itself", NoteWindow.All.Count == 1); NoteWindow.DismissAll(); Pump(1); Notifier.StreamOnScreen = () => false; Notifier.Flush(); Check("important ones afterwards", NoteWindow.All.Count == 1); NoteWindow.DismissAll(); w.Quitting();
     }
     static bool PopupMenu(Window w) => w.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.OverlayPopupHost>().Any() || Avalonia.Controls.Primitives.OverlayLayer.GetOverlayLayer(w)?.Children.Count > 0;
 }

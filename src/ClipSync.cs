@@ -216,6 +216,7 @@ namespace Bridge
                         var list = Screens.List();
                         w.Write(list.Count);
                         foreach (var m in list) { w.Write(m.Number); w.Write(m.Width); w.Write(m.Height); w.Write(m.Primary); }
+                        w.Write(Screens.Shown(list));   // since 0.0.10; an older Bridge stops reading before it
                     }
                     else if (cmd == "SCREEN")
                     {
@@ -566,9 +567,13 @@ namespace Bridge
             catch (Exception ex) { Log.Write("pick request: " + ex.Message); return false; }
         }
 
-        /// <summary>The other PC's monitors (number, width, height, main), or null if its Bridge / Kopru is too old or not reachable.</summary>
-        public static List<int[]> GetScreens(string ip)
+        /// <summary>The other PC's monitors (number, width, height, 1 = the one in the picture), or null if its Bridge / Kopru is too old or not reachable.</summary>
+        public static List<int[]> GetScreens(string ip) { bool known; return GetScreens(ip, out known); }
+
+        /// <param name="known">Whether the other PC knows which one is in the picture (Bridge 0.0.10 and newer, while connected). If not, its main monitor is marked.</param>
+        public static List<int[]> GetScreens(string ip, out bool known)
         {
+            known = false;
             try
             {
                 using (var c = Connect(ip))
@@ -581,12 +586,17 @@ namespace Bridge
                     int n = Math.Min(r.ReadInt32(), 16);
                     var list = new List<int[]>();
                     for (int i = 0; i < n; i++) list.Add(new[] { r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), r.ReadBoolean() ? 1 : 0 });
+                    int shown = 0;
+                    try { shown = r.ReadInt32(); } catch (IOException) { }   // an older one has closed by now
+                    known = list.Any(x => x[0] == shown);
+                    if (known) foreach (var x in list) x[3] = x[0] == shown ? 1 : 0;
                     return list;
                 }
             }
             catch (Exception ex) { Log.Write("screens: " + ex.Message); return null; }
         }
 
+        /// <summary>Makes this monitor the other PC's main one. Its Sunshine goes on sending the old one until the picture is opened again.</summary>
         public static bool SetScreen(string ip, int number)
         {
             try
@@ -601,6 +611,28 @@ namespace Bridge
                 }
             }
             catch (Exception ex) { Log.Write("set screen: " + ex.Message); return false; }
+        }
+
+        /// <summary>
+        /// After the picture was opened again: is the chosen monitor really in it? Asks once a second, because the other PC
+        /// needs a moment. False only when another one is; true when that can't be found out or the stream is closed.
+        /// </summary>
+        public static bool ScreenArrived(string ip, int number, Func<bool> streaming, double seconds = 15)
+        {
+            List<int[]> last = null;
+            for (var time = Stopwatch.StartNew(); ; Thread.Sleep(1000))
+            {
+                if (!streaming()) return true;
+                bool known;
+                var now = GetScreens(ip, out known);
+                if (now != null) last = now;
+                bool there = now != null && now.Any(x => x[0] == number && x[3] == 1);
+                if (there && known) { Log.Write("screen " + number + " is in the picture"); return true; }
+                if (time.Elapsed.TotalSeconds < seconds) continue;
+                there = last == null || last.Any(x => x[0] == number && x[3] == 1);
+                Log.Write("screen " + number + (last == null ? ": the other computer doesn't answer" : there ? " is the main one there" : " is NOT in the picture"));
+                return there;
+            }
         }
 
         /// <summary>Tells the PC that asked for files that they have been sent.</summary>

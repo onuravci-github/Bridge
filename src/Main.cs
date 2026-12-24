@@ -794,6 +794,8 @@ namespace Bridge
             Cursor = Cursors.WaitCursor;
             ShowConnecting(c);
             bool again = reconnecting;  // it was just streaming
+            int screen = again ? wantedScreen : 0;   // reopened to show this monitor
+            wantedScreen = 0;
             bool remote = !Sys.IsLocalAddress(c.Address);
             int wanted = Sys.WantedKbps(cfg.Quality, remote);
             int cachedSpeed = policy.CachedSpeed(c, wanted);
@@ -853,6 +855,7 @@ namespace Bridge
                 if (!sameClipPeer) ResolveClip(c);
                 if (currentMode == "windowed") FitWindowSoon(0);
                 if (cfg.KeepInTray) Hide(); else WindowState = FormWindowState.Minimized;
+                if (screen > 0) CheckScreen(c, p, screen);
                 if (p != null)
                 {
                     p.EnableRaisingEvents = true;
@@ -1071,6 +1074,42 @@ namespace Bridge
             if (byItself) { try { p.CloseMainWindow(); } catch { } } else PanelKey('Q');
             Task.Factory.StartNew(() => { if (!p.WaitForExit(8000)) try { p.Kill(); } catch { } })
                 .ContinueWith(t => Theme.Ui(this, () => Connect(c, mode)));
+        }
+
+        bool switchingScreen; int wantedScreen;
+
+        /// <summary>
+        /// Another monitor of the other PC, chosen in the panel. It becomes the main one there, and the picture is opened again:
+        /// Sunshine looks for the main monitor only when a stream starts, until then it goes on sending the old one.
+        /// </summary>
+        public void SwitchScreen(int number)
+        {
+            if (!Streaming || current == null || clipIp == null || switchingScreen || reconnecting) return;
+            var ip = clipIp; var c = current; var p = streamProc;
+            switchingScreen = true;
+            Log.Write("screen " + number + " of " + c.Name + " chosen");
+            Task.Factory.StartNew(() =>
+            {
+                bool ok = ClipSync.SetScreen(ip, number);
+                if (!ok) Thread.Sleep(700);   // the panel has just closed, and the stream coming to the front clears notifications
+                return ok;
+            }).ContinueWith(t => Theme.Ui(this, () =>
+            {
+                switchingScreen = false;
+                if (streamProc != p || !Streaming || reconnecting) return;   // closed meanwhile
+                if (t.Exception != null || !t.Result) { Log.Write("screen " + number + ": refused or no answer"); Notifier.Show(Notes.ScreenFailed(c.Name, number)); return; }
+                wantedScreen = number;
+                Reconnect(true);   // no key presses: the user may have clicked elsewhere in the meantime
+            }));
+        }
+
+        /// <summary>The picture is open again: says so if it still isn't the chosen monitor.</summary>
+        void CheckScreen(Computer c, Process p, int number)
+        {
+            var ip = clipIp;
+            if (ip == null) return;
+            Task.Factory.StartNew(() => ClipSync.ScreenArrived(ip, number, () => { try { return streamProc == p && !p.HasExited; } catch { return false; } }))
+                .ContinueWith(t => Theme.Ui(this, () => { if (t.Exception == null && !t.Result && streamProc == p) Notifier.Show(Notes.ScreenFailed(c.Name, number)); }));
         }
 
         /// <summary>

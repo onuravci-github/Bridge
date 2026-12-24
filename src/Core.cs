@@ -328,7 +328,15 @@ namespace Bridge
         public static bool HostSessionActive() { DateTime since; return HostSession(out since); }
 
         static readonly object hostLogLock = new object();
-        static long hostLogLength = -1; static bool hostLogActive; static DateTime hostLogSince;
+        static long hostLogLength = -1; static bool hostLogActive; static DateTime hostLogSince; static Point? hostLogPicture;
+
+        /// <summary>Where the monitor that Sunshine is sending right now lies (from the top left of all monitors together), or null: nobody connected, or not known.</summary>
+        public static Point? HostPicture()
+        {
+            DateTime since;
+            if (!HostSession(out since)) return null;
+            lock (hostLogLock) return hostLogPicture;
+        }
 
         public static bool HostSession(out DateTime since)
         {
@@ -346,7 +354,9 @@ namespace Bridge
                         {
                             long length = fs.Length;
                             fs.Seek(Math.Max(0, length - 512 * 1024), SeekOrigin.Begin);
-                            hostLogActive = SessionInLog(new StreamReader(fs, Encoding.UTF8).ReadToEnd(), out hostLogSince);
+                            var text = new StreamReader(fs, Encoding.UTF8).ReadToEnd();
+                            hostLogActive = SessionInLog(text, out hostLogSince);
+                            hostLogPicture = PictureInLog(text);
                             hostLogLength = length;
                         }
                         since = hostLogSince;
@@ -357,15 +367,33 @@ namespace Bridge
         }
 
         /// <summary>Whether a client is still connected at the end of the log text (several can be at once), and since when.</summary>
-        public static bool SessionInLog(string text, out DateTime since)
+        public static bool SessionInLog(string text, out DateTime since) { int from; return SessionInLog(text, out since, out from); }
+
+        /// <summary>
+        /// The monitor Sunshine captures in the session at the end of the log text: its place, counted from the top left of all
+        /// monitors together. Sunshine writes it each time it opens a monitor, also after the monitors were rearranged. The same
+        /// lines before the connection come from its encoder test and don't count.
+        /// </summary>
+        public static Point? PictureInLog(string text)
         {
-            since = DateTime.Now;
+            DateTime since; int from;
+            if (!SessionInLog(text, out since, out from)) return null;
+            Match last = null;
+            foreach (Match m in Regex.Matches(text.Substring(from), @"Capture size\s*:\s*\d+x\d+\s+Offset\s*:\s*(-?\d+)x(-?\d+)")) last = m;
+            return last == null ? (Point?)null : new Point(int.Parse(last.Groups[1].Value), int.Parse(last.Groups[2].Value));
+        }
+
+        /// <param name="from">Where in the text the current session starts.</param>
+        static bool SessionInLog(string text, out DateTime since, out int from)
+        {
+            since = DateTime.Now; from = 0;
             int n = 0;
             foreach (Match m in Regex.Matches(text, @"(?:\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)[^\]\n]*\][^\n]*?)?(?:active sessions: (\d+)|CLIENT (CONNECTED|DISCONNECTED))"))
             {
                 if (m.Groups[2].Success) { n = Math.Min(n, Math.Max(0, int.Parse(m.Groups[2].Value) - 1)); continue; }   // Sunshine's own count, this one included
                 if (m.Groups[3].Value == "DISCONNECTED") { n = Math.Max(0, n - 1); continue; }
                 if (n++ > 0) continue;
+                from = m.Index;
                 DateTime at;
                 since = DateTime.TryParseExact(m.Groups[1].Value, "yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture,
                     System.Globalization.DateTimeStyles.None, out at) ? at : DateTime.Now;
